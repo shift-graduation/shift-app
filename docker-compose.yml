@@ -6,8 +6,15 @@ services:
       - "5000:5000"
     volumes:
       - ./app:/app
-    env_file:
-      - .env
+    environment:
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     depends_on:
       db:
         condition: service_healthy
