@@ -14,7 +14,7 @@
 VS Codeの「Git: Clone」を使い、次のURLを入力します。
 
 ```text
-https://github.com/kamazawaaa2345/shift-app.git
+https://github.com/shift-graduation/shift-app.git
 ```
 
 保存先を選び、Cloneが終わったら `Open` を押します。すでに自分のパソコンに `shift-app` がある人は、もう一度Cloneする必要はありません。
