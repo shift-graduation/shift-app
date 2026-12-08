@@ -1,23 +1,38 @@
 # SHIFT
 
-卒業研究で作っている「言葉遣い変換アプリ」です。
+卒業研究で開発している「言葉遣い変換アプリ」です。
 
+GitHubリポジトリ: https://github.com/shift-graduation/shift-app
 
-## 最初にすること
+## 2人で作業する準備
 
-### 1. メンバーを招待する
+### 1. メンバーに書き込み権限を付ける
 
-リポジトリの管理者が、GitHubの `Settings` → `Collaborators` から、もう1人のGitHubアカウントを招待します。招待された人は、GitHubから届く招待を承認してください。リポジトリが非公開の場合、この招待がないとコードを開けません。
+このリポジトリは公開設定です。コードを見る・Cloneするだけなら招待は不要ですが、変更をGitHubへ送るには書き込み権限が必要です。
 
-### 2. 2人とも自分のパソコンにリポジトリを用意する
+管理者はGitHubで `shift-graduation/shift-app` を開き、`Settings` → `Collaborators` → `Add people` から相手を招待し、`Write` 権限を付けます。相手は届いた招待を承認してください。
 
-VS Codeの「Git: Clone」を使い、次のURLを入力します。
+### 2. 各自のパソコンにリポジトリを用意する
+
+VS Codeでコマンドパレットを開き（`Ctrl+Shift+P`）、`Git: Clone` を選びます。次のURLを入力してください。
 
 ```text
 https://github.com/shift-graduation/shift-app.git
 ```
 
-保存先を選び、Cloneが終わったら `Open` を押します。すでに自分のパソコンに `shift-app` がある人は、もう一度Cloneする必要はありません。
+保存先を選び、Cloneが終わったら `Open` を押します。保存先には、`shift-app` フォルダーそのものではなく、その親フォルダーを選びます。
+
+すでに `shift-app` を開いている場合はCloneし直す必要はありません。VS Codeのターミナルで接続先を確認できます。
+
+```powershell
+git remote -v
+```
+
+接続先が上記URLと違う場合は、次で変更します。
+
+```powershell
+git remote set-url origin https://github.com/shift-graduation/shift-app.git
+```
 
 ### 3. 各自の設定ファイルを作る
 
@@ -43,38 +58,53 @@ docker compose up -d --build
 docker compose down
 ```
 
-## 2人で作業するとき
+## ブランチを分けて作業する
 
-作業を始める前に、相手に「これから何を直すか」を伝えてください。同じファイルを同時に編集すると、変更がぶつかることがあります。
+`main` はみんなで共有する基準のブランチです。直接編集せず、各自の作業ブランチで変更します。
 
-作業のたびに、自分用のブランチ（作業場所）を作ります。`feature/` の後ろは、作業内容が分かる短い英語にします。例: `feature/history-design`
+作成者の作業ブランチ `work/takumi` は作成・公開済みです。作成者のPCでこのブランチに切り替えるには、次を実行します。
+
+```powershell
+git switch work/takumi
+```
+
+もう1人のメンバーは、まず `main` を最新にしてから自分用のブランチを作ります。ここでは例として `work/member2` を使います。
 
 ```powershell
 git switch main
 git pull origin main
-git switch -c feature/history-design
+git switch -c work/member2
+git push -u origin work/member2
 ```
 
-編集が終わったら、自分の変更を保存してGitHubへ送ります。
+`work/member2` は相手が使うブランチ名の例です。ブランチは2人で共有せず、それぞれ自分用のものを使います。
+
+### 作業を始めるとき
+
+`main` に相手の変更が取り込まれていたら、自分の作業ブランチにも反映してから作業します。作成者の場合は `work/takumi`、もう1人は自分のブランチ名に読み替えてください。
+
+```powershell
+git switch main
+git pull origin main
+git switch work/takumi
+git merge main
+```
+
+### 作業を保存してGitHubに送る
+
+変更したファイルを保存してから、次を実行します。
 
 ```powershell
 git add .
-git commit -m "Update history design"
-git push -u origin feature/history-design
+git commit -m "変更内容を短く書く"
+git push
 ```
 
-次にGitHubでPull Requestを作ります。これは「自分の変更を `main` に入れてよいか、相手に確認してもらう申請」です。相手に内容を見てもらってから、Pull Requestの `Merge` を押して `main` に入れます。
+初回に `git push -u origin ブランチ名` を実行していれば、次からは `git push` だけで送れます。
 
-## 次の作業を始めるとき
+### Pull Requestでmainに取り込む
 
-相手の変更を `main` に取り込んだ後、自分のパソコンにも最新の内容を取得します。
-
-```powershell
-git switch main
-git pull origin main
-```
-
-その後、新しい作業用ブランチを作ってください。同じ作業用ブランチを別の作業に使い回さないでください。
+GitHubで自分の作業ブランチから `main` に向けてPull Requestを作ります。これは、変更を `main` に取り込む前に相手に確認してもらう申請です。相手に内容を確認してもらってから、`Merge` を押して取り込みます。
 
 ## 困ったとき
 
