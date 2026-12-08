@@ -1,0 +1,14 @@
+# 環境変数（APIキーやパスワードを含むため絶対にGitに上げない）
+.env
+
+# Python関連
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+
+# OS・エディタ関連
+.DS_Store
+Thumbs.db
+.vscode/
