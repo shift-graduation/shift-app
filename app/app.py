@@ -1,13 +1,16 @@
 """SHIFT: Japanese tone conversion backed by Gemini and MySQL."""
 
 import os
+import re
 from datetime import datetime
 
 import pymysql
 from dotenv import load_dotenv
-from flask import Flask, flash, g, redirect, render_template, request, url_for
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFProtect
 from google import genai
 from pymysql.cursors import DictCursor
+from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
 
@@ -20,6 +23,12 @@ TONES = {
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "local-development-only")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=False,
+)
+csrf = CSRFProtect(app)
 
 
 def convert_with_gemini(original_text, tone):
@@ -67,25 +76,49 @@ def close_db(_error=None):
 def ensure_history_table(connection):
     with connection.cursor() as cursor:
         cursor.execute(
+            """CREATE TABLE IF NOT EXISTS app_users (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                username VARCHAR(32) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"""
+        )
+        cursor.execute(
             """CREATE TABLE IF NOT EXISTS conversion_history (
                 id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                user_id BIGINT UNSIGNED NULL,
                 original_text TEXT NOT NULL,
                 tone VARCHAR(32) NOT NULL,
                 converted_text TEXT NOT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                INDEX idx_conversion_history_created_at (created_at)
+                INDEX idx_conversion_history_created_at (created_at),
+                INDEX idx_conversion_history_user_created_at (user_id, created_at)
             ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"""
         )
+        cursor.execute("SHOW COLUMNS FROM conversion_history LIKE 'user_id'")
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "ALTER TABLE conversion_history ADD COLUMN user_id BIGINT UNSIGNED NULL AFTER id"
+            )
+        cursor.execute(
+            "SHOW INDEX FROM conversion_history WHERE Key_name = %s",
+            ("idx_conversion_history_user_created_at",),
+        )
+        if cursor.fetchone() is None:
+            cursor.execute(
+                "CREATE INDEX idx_conversion_history_user_created_at "
+                "ON conversion_history (user_id, created_at)"
+            )
     connection.commit()
 
 
-def get_history(connection, limit=30):
+def get_history(connection, user_id, limit=30):
     with connection.cursor() as cursor:
         cursor.execute(
             """SELECT id, original_text, tone, converted_text, created_at
-               FROM conversion_history
+               FROM conversion_history WHERE user_id = %s
                ORDER BY created_at DESC, id DESC LIMIT %s""",
-            (limit,),
+            (user_id, limit),
         )
         rows = cursor.fetchall()
     for row in rows:
@@ -94,13 +127,97 @@ def get_history(connection, limit=30):
     return rows
 
 
+@app.before_request
+def require_login():
+    if request.endpoint in {"login", "register", "static"}:
+        return None
+    if session.get("user_id") is None:
+        return redirect(url_for("login"))
+    return None
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("user_id") is not None:
+        return redirect(url_for("index"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        try:
+            connection = get_db()
+            ensure_history_table(connection)
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id, username, password_hash FROM app_users WHERE username = %s",
+                    (username,),
+                )
+                account = cursor.fetchone()
+        except pymysql.MySQLError:
+            app.logger.exception("Could not load account for login")
+            flash("データベースに接続できません。Dockerの起動状態を確認してください。", "error")
+            return render_template("auth.html", page="login")
+
+        if account and account["password_hash"] and check_password_hash(account["password_hash"], password):
+            session.clear()
+            session["user_id"] = account["id"]
+            session["username"] = account["username"]
+            return redirect(url_for("index"))
+        flash("ユーザー名またはパスワードが違います。", "error")
+    return render_template("auth.html", page="login")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if session.get("user_id") is not None:
+        return redirect(url_for("index"))
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            flash("ユーザー名は半角英数字と . _ - を使い、3～32文字で入力してください。", "error")
+        elif len(password) < 8:
+            flash("パスワードは8文字以上にしてください。SHIFT専用のものを使ってください。", "error")
+        else:
+            connection = None
+            try:
+                connection = get_db()
+                ensure_history_table(connection)
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "INSERT INTO app_users (username, password_hash) VALUES (%s, %s)",
+                        (username, generate_password_hash(password)),
+                    )
+                    user_id = cursor.lastrowid
+                connection.commit()
+                session.clear()
+                session["user_id"] = user_id
+                session["username"] = username
+                return redirect(url_for("index"))
+            except pymysql.IntegrityError:
+                if connection is not None:
+                    connection.rollback()
+                flash("そのユーザー名はすでに使われています。", "error")
+            except pymysql.MySQLError:
+                if connection is not None:
+                    connection.rollback()
+                app.logger.exception("Could not create account")
+                flash("アカウントを作成できませんでした。データベースを確認してください。", "error")
+    return render_template("auth.html", page="register")
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
 @app.get("/")
 def index():
     history = []
     try:
         connection = get_db()
         ensure_history_table(connection)
-        history = get_history(connection)
+        history = get_history(connection, session["user_id"])
     except pymysql.MySQLError:
         app.logger.exception("Could not load conversion history")
         flash("履歴データベースに接続できません。.env と Docker の起動状態を確認してください。", "error")
@@ -134,11 +251,12 @@ def convert():
         ensure_history_table(connection)
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO conversion_history (original_text, tone, converted_text) VALUES (%s, %s, %s)",
-                (original_text, selected_tone, converted_text),
+                "INSERT INTO conversion_history (user_id, original_text, tone, converted_text) "
+                "VALUES (%s, %s, %s, %s)",
+                (session["user_id"], original_text, selected_tone, converted_text),
             )
         connection.commit()
-        history = get_history(connection)
+        history = get_history(connection, session["user_id"])
         return render_template(
             "index.html", tones=TONES, history=history, result=converted_text,
             original_text=original_text, selected_tone=selected_tone,

@@ -42,7 +42,7 @@ git remote set-url origin https://github.com/shift-graduation/shift-app.git
 Copy-Item .env.example .env
 ```
 
-作られた `.env` を開いて、自分のGemini APIキーなどを設定します。`.env` は各自のパソコンだけに置き、GitHubや相手へのメッセージには載せません。
+作られた `.env` にGemini APIキー、Flask秘密鍵、MySQLのパスワードを設定します。Gemini APIキーを設定するのはアプリを起動するPCです。`.env`はGitHubへ送らないでください。
 
 ### 4. アプリを起動する
 
@@ -52,7 +52,15 @@ Docker Desktopを起動してから、VS Codeのターミナルで実行しま�
 docker compose up -d --build
 ```
 
-ブラウザーで <http://localhost:5000> を開くとアプリを確認できます。終了するときは次を実行します。
+アプリを起動したPCでは <http://localhost:5000> を開きます。別PCからは同じ信頼できるLANにつなぎ、起動PCのIPv4アドレスを`ipconfig`で調べて `http://起動PCのIPv4アドレス:5000/` を開きます。別PC側でDockerを起動する必要はありません。
+
+全員の文章変換は起動PCの`.env`にあるGemini APIキーで行われ、利用量もそのキーの所有者側に計上されます。変換履歴はアカウントごとに分けて表示します。利用中は起動PCとDockerを動かしておいてください。
+
+初回は「アカウントを作成」からユーザー名とSHIFT専用パスワードを登録します。登録コードは不要で、作成後そのままログインします。履歴はアカウントごとに分けて表示します。MySQL管理者はDB内の全履歴を閲覧できます。
+
+**HTTPではパスワード、セッション情報、入力文章が暗号化されません。** 信頼できるLAN内だけで使い、他サービスのパスワードを使い回さないでください。ルーターでポート転送してインターネットへ公開しないでください。
+
+Windowsファイアウォールに通信許可を求められた場合は、プライベートネットワーク内でのみ許可してください。終了するときは次を実行します。
 
 ```powershell
 docker compose down
@@ -117,4 +125,4 @@ docker compose logs --tail=80 web
 
 `shift-db` が `healthy`、`shift-web` が `Up` なら、コンテナは起動しています。
 
-`.env` にはAPIキーやパスワードが入ります。GitHubへ送らないでください。`.gitignore` により通常はGitの変更一覧に出ません。
+`.env` にはGemini APIキー、Flask秘密鍵、DBパスワードが入ります。GitHubへ送らないでください。`.gitignore` により通常はGitの変更一覧に出ません。

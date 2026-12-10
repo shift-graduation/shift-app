@@ -11,7 +11,8 @@
     body { margin:0; background:var(--canvas); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.65; }
     header { background:var(--paper); border-bottom:1px solid var(--line); }
     .topbar,main { width:min(100% - 32px,960px); margin-inline:auto; }
-    .topbar { min-height:72px; display:flex; align-items:center; justify-content:space-between; }
+    .topbar { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .account-actions { display:flex; align-items:center; gap:12px; }
     .brand { font-size:1.25rem; font-weight:800; letter-spacing:.16em; color:var(--green); }
     .tagline,.muted { color:var(--muted); }
     main { padding-block:44px 64px; }
@@ -44,15 +45,16 @@
   </style>
 </head>
 <body>
-  <header><div class="topbar"><div class="brand">SHIFT</div><div class="tagline">伝えたいことはそのままに、言葉遣いを整える。</div></div></header>
+  <header><div class="topbar"><div class="brand">SHIFT</div><div class="account-actions"><span class="tagline">{{ session.get('username') }} さん</span><form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">ログアウト</button></form></div></div></header>
   <main>
-    <section class="intro"><h1>文章のトーンを変換</h1><p>元の文章と希望するトーンを選ぶと、自然な表現に整えます。</p></section>
+    <section class="intro"><h1>文章のトーンを変換</h1></section>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}<div class="notice" role="alert">{{ message }}</div>{% endfor %}
     {% endwith %}
     <section class="card" aria-labelledby="form-title">
       <h2 id="form-title" class="section-title">文章を入力</h2>
       <form action="{{ url_for('convert') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="original_text">元の文章</label><textarea id="original_text" name="original_text" maxlength="10000" required placeholder="例：明日の会議、時間を変更してもらえる？">{{ original_text }}</textarea></div>
         <div class="field"><label for="tone">変換トーン</label><select id="tone" name="tone">{% for key, label in tones.items() %}<option value="{{ key }}" {% if selected_tone == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
         <div class="actions"><button type="submit">文章を変換する</button><span class="hint">一度に入力できる文章は10,000文字までです。</span></div>

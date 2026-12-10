@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if page == 'register' %}アカウント作成{% else %}ログイン{% endif %} | SHIFT</title>
+  <style>
+    :root { color-scheme:light; --ink:#17201d; --muted:#69746e; --line:#e1e8e3; --paper:#fff; --canvas:#f3f6f3; --green:#176b4b; --green-dark:#10543a; --danger:#8a3028; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--canvas); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.65; }
+    header { background:var(--paper); border-bottom:1px solid var(--line); }
+    .topbar,main { width:min(100% - 32px,680px); margin-inline:auto; }
+    .topbar { min-height:72px; display:flex; align-items:center; }
+    .brand { font-size:1.25rem; font-weight:800; letter-spacing:.16em; color:var(--green); }
+    main { padding-block:48px 64px; }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:clamp(20px,4vw,32px); }
+    h1 { margin:0 0 8px; font-size:1.75rem; }
+    .muted,.hint { color:var(--muted); }
+    .field { margin:20px 0; }
+    label { display:block; font-weight:700; margin-bottom:8px; }
+    input { width:100%; border:1px solid #cbd6ce; border-radius:10px; padding:13px 14px; color:var(--ink); background:#fff; font:inherit; }
+    input:focus { outline:3px solid #176b4b2b; border-color:var(--green); }
+    button { border:0; border-radius:10px; padding:12px 22px; background:var(--green); color:white; font:inherit; font-weight:700; cursor:pointer; }
+    .notice { margin-bottom:16px; padding:12px 16px; border-radius:10px; background:#fff0ee; color:var(--danger); }
+    .hint { font-size:.9rem; }
+    a { color:var(--green-dark); }
+  </style>
+</head>
+<body>
+  <header><div class="topbar"><div class="brand">SHIFT</div></div></header>
+  <main>
+    <section class="card">
+      <h1>{% if page == 'register' %}アカウント作成{% else %}ログイン{% endif %}</h1>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<div class="notice" role="alert">{{ message }}</div>{% endfor %}
+      {% endwith %}
+      <p class="muted">{% if page == 'register' %}ユーザー名とSHIFT専用パスワードを決めてください。{% else %}作成したSHIFTアカウントでログインします。{% endif %}</p>
+      <form action="{{ url_for(page) }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="username">ユーザー名</label><input id="username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" autocomplete="username" required><p class="hint">半角英数字と . _ - を使えます。</p></div>
+        <div class="field"><label for="password">SHIFT専用パスワード</label><input id="password" name="password" type="password" minlength="8" autocomplete="{% if page == 'register' %}new-password{% else %}current-password{% endif %}" required>{% if page == 'register' %}<p class="hint">8文字以上にしてください。他サービスのパスワードを使い回さないでください。</p>{% endif %}</div>
+        <button type="submit">{% if page == 'register' %}アカウントを作成{% else %}ログイン{% endif %}</button>
+      </form>
+      {% if page == 'register' %}<p>すでにアカウントがある場合は<a href="{{ url_for('login') }}">ログイン</a></p>{% else %}<p>初めて利用する場合は<a href="{{ url_for('register') }}">アカウントを作成</a>してください。</p>{% endif %}
+    </section>
+  </main>
+</body>
+</html>
