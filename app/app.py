@@ -227,6 +227,48 @@ def index():
     )
 
 
+@app.get("/history")
+def history_page():
+    history = []
+    try:
+        connection = get_db()
+        ensure_history_table(connection)
+        history = get_history(connection, session["user_id"], limit=100)
+    except pymysql.MySQLError:
+        app.logger.exception("Could not load conversion history page")
+        flash("履歴データベースに接続できません。.env と Docker の起動状態を確認してください。", "error")
+    return render_template("history.html", tones=TONES, history=history)
+
+
+@app.post("/history/delete")
+def delete_history():
+    raw_ids = request.form.getlist("history_ids")
+    history_ids = sorted({int(value) for value in raw_ids if value.isdecimal()})
+    if not history_ids:
+        flash("削除する履歴を選択してください。", "error")
+        return redirect(url_for("history_page"))
+
+    connection = None
+    try:
+        connection = get_db()
+        ensure_history_table(connection)
+        placeholders = ", ".join(["%s"] * len(history_ids))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"DELETE FROM conversion_history WHERE user_id = %s AND id IN ({placeholders})",
+                (session["user_id"], *history_ids),
+            )
+            deleted_count = cursor.rowcount
+        connection.commit()
+        flash(f"{deleted_count}件の履歴を削除しました。", "success")
+    except pymysql.MySQLError:
+        app.logger.exception("Could not delete conversion history")
+        if connection is not None:
+            connection.rollback()
+        flash("履歴を削除できませんでした。データベースの状態を確認してください。", "error")
+    return redirect(url_for("history_page"))
+
+
 @app.post("/convert")
 def convert():
     original_text = request.form.get("original_text", "").strip()

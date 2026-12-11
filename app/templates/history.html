@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SHIFTの言葉遣い変換履歴を確認できます。">
+  <title>変換履歴 | SHIFT</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f5f0;
+      --surface: #ffffff;
+      --surface-subtle: #efede6;
+      --ink: #1c211e;
+      --ink-soft: #5c6660;
+      --line: #dcd9ce;
+      --line-strong: #c2beb0;
+      --accent: #184e4a;
+      --accent-hover: #113a37;
+      --accent-soft: #e6f0ef;
+      --danger-bg: #fdf1ef;
+      --danger-line: #e9b9b2;
+      --danger: #8f2d22;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(246, 245, 240, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .container {
+      width: min(100% - 32px, 980px);
+      margin-inline: auto;
+    }
+
+    .topbar {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .tagline {
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+    }
+
+    .account-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-chip {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+
+    main {
+      padding-block: 32px 72px;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 3vw, 1.8rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .back-link:hover {
+      background: var(--surface-subtle);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .notice {
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      border: 1px solid var(--danger-line);
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.92rem;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 680px) {
+      .toolbar {
+        grid-template-columns: 1.5fr 1fr auto;
+        align-items: center;
+      }
+    }
+
+    .toolbar input,
+    .toolbar select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      color: var(--ink);
+      background: var(--surface);
+      font: inherit;
+      font-size: 0.9rem;
+    }
+
+    .toolbar input:focus,
+    .toolbar select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(24, 78, 74, 0.14);
+    }
+
+    .visible-count {
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .selection-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 0 0 14px;
+    }
+
+    .selection-toolbar label,
+    .select-entry {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    .selection-toolbar input,
+    .select-entry input {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .selection-toolbar button {
+      border-color: #e9b9b2;
+      background: #fdf1ef;
+      color: #8f2d22;
+    }
+
+    .selection-toolbar button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px dashed var(--line);
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tone-badge {
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 9px;
+      border-radius: 5px;
+    }
+
+    .text-block {
+      margin: 0;
+    }
+
+    .text-block + .text-block {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--surface-subtle);
+    }
+
+    .block-label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-bottom: 3px;
+    }
+
+    .block-body {
+      margin: 0;
+      white-space: pre-wrap;
+      font-size: 0.93rem;
+    }
+
+    .converted-body {
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    button {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      padding: 6px 12px;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #e4e1d7;
+    }
+
+    .topbar button {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .copy-btn {
+      background: var(--surface);
+      border-color: #b5ceca;
+      color: var(--accent);
+    }
+
+    .copy-btn:hover {
+      background: var(--accent-soft);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 0.92rem;
+    }
+
+    .confirm-dialog {
+      width: min(100% - 32px, 420px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 0;
+      color: var(--ink);
+      background: var(--surface);
+      box-shadow: 0 20px 60px rgba(28, 33, 30, 0.2);
+    }
+
+    .confirm-dialog::backdrop {
+      background: rgba(20, 28, 25, 0.48);
+      backdrop-filter: blur(2px);
+    }
+
+    .confirm-dialog-content {
+      padding: 24px;
+    }
+
+    .confirm-dialog h2 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+    }
+
+    .confirm-dialog p {
+      margin: 0;
+      color: var(--ink-soft);
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .confirm-actions .danger-button {
+      border-color: #8f2d22;
+      background: #8f2d22;
+      color: #fff;
+    }
+
+    @media (max-width: 600px) {
+      .tagline,
+      .user-chip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="brand-group">
+        <a class="brand" href="{{ url_for('index') }}">SHIFT</a>
+        <span class="tagline">文脈を保つ言葉遣いリライト</span>
+      </div>
+      <div class="account-actions">
+        <span class="user-chip">{{ session.get('username') }} さん</span>
+        <form action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">ログアウト</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>変換履歴</h1>
+        <p class="page-sub">これまでに変換した文章の一覧を確認・コピーできます。</p>
+      </div>
+      <a class="back-link" href="{{ url_for('index') }}">← 変換画面に戻る</a>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="notice" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% if history %}
+      <div class="toolbar" role="region" aria-label="履歴の絞り込み">
+        <input
+          type="search"
+          id="history-search"
+          placeholder="元の文章や変換後の文章から検索..."
+          aria-label="履歴を検索"
+        >
+        <select id="tone-filter" aria-label="トーンで絞り込み">
+          <option value="">すべてのトーン</option>
+          {% for key, label in tones.items() %}
+            <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="visible-count" id="visible-count">{{ history|length }}件表示</span>
+      </div>
+
+      <form id="history-form" action="{{ url_for('delete_history') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="selection-toolbar">
+          <label><input type="checkbox" id="select-all">すべて選択</label>
+          <span class="visible-count" id="selected-count">0件選択中</span>
+          <button type="submit" id="delete-selected" disabled>選択した履歴を削除</button>
+        </div>
+
+        <div class="history-list" id="history-list">
+          {% for item in history %}
+            <article class="history-card" data-tone="{{ item.tone }}">
+              <div class="history-meta">
+                <div class="meta-left">
+                  <span class="tone-badge">{{ tones.get(item.tone, item.tone) }}</span>
+                  <time>{{ item.created_at }}</time>
+                </div>
+                <div class="card-actions">
+                  <label class="select-entry">
+                    <input type="checkbox" name="history_ids" value="{{ item.id }}" class="history-checkbox">
+                    選択
+                  </label>
+                  <button type="button" class="copy-btn">変換結果をコピー</button>
+                </div>
+              </div>
+              <div class="text-block">
+                <span class="block-label">元の文章</span>
+                <p class="block-body original-body">{{ item.original_text }}</p>
+              </div>
+              <div class="text-block">
+                <span class="block-label">変換後の文章</span>
+                <p class="block-body converted-body">{{ item.converted_text }}</p>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+
+        <div class="empty-state" id="filter-empty" hidden>条件に一致する履歴が見つかりませんでした。</div>
+      </form>
+    {% else %}
+      <div class="empty-state">
+        変換履歴はまだありません。<a href="{{ url_for('index') }}" style="color: var(--accent); font-weight: 700;">変換画面</a>から文章を変換してみてください。
+      </div>
+    {% endif %}
+  </main>
+
+  <dialog class="confirm-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-description">
+    <div class="confirm-dialog-content">
+      <h2 id="delete-dialog-title">履歴を削除しますか？</h2>
+      <p id="delete-dialog-description"><span id="delete-dialog-count">0</span>件の履歴を削除します。この操作は元に戻せません。</p>
+      <div class="confirm-actions">
+        <button type="button" id="cancel-delete">キャンセル</button>
+        <button type="button" class="danger-button" id="confirm-delete">削除する</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const searchInput = document.querySelector('#history-search');
+    const toneFilter = document.querySelector('#tone-filter');
+    const cards = Array.from(document.querySelectorAll('.history-card'));
+    const countLabel = document.querySelector('#visible-count');
+    const filterEmpty = document.querySelector('#filter-empty');
+    const historyForm = document.querySelector('#history-form');
+    const selectAll = document.querySelector('#select-all');
+    const selectionCount = document.querySelector('#selected-count');
+    const deleteSelected = document.querySelector('#delete-selected');
+    const historyCheckboxes = Array.from(document.querySelectorAll('.history-checkbox'));
+    const deleteDialog = document.querySelector('#delete-dialog');
+    const deleteDialogCount = document.querySelector('#delete-dialog-count');
+    const confirmDelete = document.querySelector('#confirm-delete');
+    const cancelDelete = document.querySelector('#cancel-delete');
+
+    const updateSelection = () => {
+      const selected = historyCheckboxes.filter((checkbox) => checkbox.checked).length;
+      if (selectionCount) selectionCount.textContent = `${selected}件選択中`;
+      if (deleteSelected) deleteSelected.disabled = selected === 0;
+      if (selectAll) {
+        selectAll.checked = historyCheckboxes.length > 0 && selected === historyCheckboxes.length;
+        selectAll.indeterminate = selected > 0 && selected < historyCheckboxes.length;
+      }
+    };
+
+    const applyFilter = () => {
+      const keyword = (searchInput?.value ?? '').trim().toLowerCase();
+      const selectedTone = toneFilter?.value ?? '';
+      let visible = 0;
+
+      cards.forEach((card) => {
+        const cardTone = card.dataset.tone ?? '';
+        const text = card.textContent.toLowerCase();
+        const matchesTone = !selectedTone || cardTone === selectedTone;
+        const matchesKeyword = !keyword || text.includes(keyword);
+        const show = matchesTone && matchesKeyword;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+
+      if (countLabel) {
+        countLabel.textContent = `${visible}件表示`;
+      }
+      if (filterEmpty) {
+        filterEmpty.hidden = visible > 0;
+      }
+    };
+
+    searchInput?.addEventListener('input', applyFilter);
+    toneFilter?.addEventListener('change', applyFilter);
+    historyCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
+    selectAll?.addEventListener('change', () => {
+      historyCheckboxes.forEach((checkbox) => {
+        checkbox.checked = selectAll.checked;
+      });
+      updateSelection();
+    });
+    historyForm?.addEventListener('submit', (event) => {
+      const selected = historyCheckboxes.filter((checkbox) => checkbox.checked).length;
+      if (selected === 0) {
+        event.preventDefault();
+        return;
+      }
+      if (historyForm.dataset.confirmed !== 'true') {
+        event.preventDefault();
+        deleteDialogCount.textContent = selected;
+        deleteDialog.showModal();
+      }
+    });
+    cancelDelete?.addEventListener('click', () => deleteDialog.close());
+    confirmDelete?.addEventListener('click', () => {
+      deleteDialog.close();
+      historyForm.dataset.confirmed = 'true';
+      historyForm.requestSubmit();
+      historyForm.dataset.confirmed = 'false';
+    });
+    updateSelection();
+
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const card = btn.closest('.history-card');
+        const text = card?.querySelector('.converted-body')?.textContent ?? '';
+        if (!text) return;
+        const prev = btn.textContent;
+        const copied = await copyText(text, card.querySelector('.converted-body'));
+        btn.textContent = copied ? 'コピー済み' : '文章を選択しました';
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1800);
+      });
+    });
+
+    async function copyText(text, sourceElement) {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Continue with the legacy copy method on non-secure LAN pages.
+        }
+      }
+
+      const temporary = document.createElement('textarea');
+      temporary.value = text;
+      temporary.setAttribute('readonly', '');
+      temporary.style.position = 'fixed';
+      temporary.style.opacity = '0';
+      document.body.appendChild(temporary);
+      temporary.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      }
+      temporary.remove();
+
+      if (!copied && sourceElement) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(sourceElement);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      return copied;
+    }
+  </script>
+</body>
+</html>
