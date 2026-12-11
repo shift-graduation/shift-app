@@ -6,72 +6,556 @@
   <meta name="description" content="文章の意味を保ちながら、目的に合った言葉遣いへ変換します。">
   <title>SHIFT | 言葉遣い変換</title>
   <style>
-    :root { color-scheme:light; --ink:#17201d; --muted:#69746e; --line:#e1e8e3; --paper:#fff; --canvas:#f3f6f3; --green:#176b4b; --green-dark:#10543a; --mint:#e9f4ed; --danger:#8a3028; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--canvas); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; line-height:1.65; }
-    header { background:var(--paper); border-bottom:1px solid var(--line); }
-    .topbar,main { width:min(100% - 32px,960px); margin-inline:auto; }
-    .topbar { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .account-actions { display:flex; align-items:center; gap:12px; }
-    .brand { font-size:1.25rem; font-weight:800; letter-spacing:.16em; color:var(--green); }
-    .tagline,.muted { color:var(--muted); }
-    main { padding-block:44px 64px; }
-    .intro { margin-bottom:28px; }
-    h1 { margin:0 0 8px; font-size:clamp(1.7rem,4vw,2.25rem); letter-spacing:-.04em; }
-    .intro p { margin:0; color:var(--muted); }
-    .card { background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:clamp(20px,4vw,32px); box-shadow:0 8px 28px #15271c08; }
-    label,.section-title { display:block; font-weight:700; margin-bottom:9px; }
-    textarea,select { width:100%; border:1px solid #cbd6ce; border-radius:10px; padding:13px 14px; color:var(--ink); background:#fff; font:inherit; }
-    textarea { min-height:160px; resize:vertical; }
-    textarea:focus,select:focus { outline:3px solid #176b4b2b; border-color:var(--green); }
-    .field { margin-bottom:22px; }
-    .actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-    button { border:0; border-radius:10px; padding:12px 22px; background:var(--green); color:white; font:inherit; font-weight:700; cursor:pointer; }
-    button:hover { background:var(--green-dark); }
-    .secondary { background:#e7eee9; color:var(--green-dark); }
-    .secondary:hover { background:#d8e7dc; }
-    .hint { color:var(--muted); font-size:.85rem; }
-    .result { margin-top:24px; border-left:4px solid var(--green); background:var(--mint); padding:18px 20px; border-radius:0 12px 12px 0; }
-    .result p { white-space:pre-wrap; margin:8px 0 14px; }
-    .notice { margin-bottom:18px; padding:12px 16px; border-radius:10px; background:#fff0ee; color:var(--danger); }
-    .history { margin-top:36px; }
-    .history h2 { font-size:1.25rem; margin:0 0 14px; }
-    .history-list { display:grid; gap:12px; }
-    .history-item { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
-    .history-meta { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:.85rem; }
-    .history-item p { margin:8px 0 0; white-space:pre-wrap; }
-    .history-original { color:var(--muted); font-size:.92rem; }
-    @media(max-width:600px) { .tagline{display:none} main{padding-top:30px} .history-meta{flex-direction:column;gap:2px} }
+    :root {
+      color-scheme: light;
+      --bg: #f6f5f0;
+      --surface: #ffffff;
+      --surface-subtle: #efede6;
+      --ink: #1c211e;
+      --ink-soft: #5c6660;
+      --line: #dcd9ce;
+      --line-strong: #c2beb0;
+      --accent: #184e4a;
+      --accent-hover: #113a37;
+      --accent-soft: #e6f0ef;
+      --danger-bg: #fdf1ef;
+      --danger-line: #e9b9b2;
+      --danger: #8f2d22;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(246, 245, 240, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .container {
+      width: min(100% - 48px, 1200px);
+      margin-inline: auto;
+    }
+
+    .topbar {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .tagline {
+      font-size: 0.82rem;
+      color: var(--ink-soft);
+    }
+
+    .account-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-link-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-link-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .user-chip {
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+
+    main {
+      padding-block: 44px 80px;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.8rem, 3.5vw, 2.2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .page-sub {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--ink-soft);
+    }
+
+    .notice {
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      border: 1px solid var(--danger-line);
+      border-radius: var(--radius-md);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.92rem;
+    }
+
+    .editor-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: clamp(24px, 3.5vw, 36px);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 780px) {
+      .form-grid {
+        grid-template-columns: 1.55fr 0.9fr;
+        align-items: start;
+        gap: 24px;
+      }
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 7px;
+      color: var(--ink);
+    }
+
+    .field-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .char-count {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      color: var(--ink);
+      background: var(--surface);
+      font: inherit;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    textarea {
+      min-height: 230px;
+      resize: vertical;
+      line-height: 1.75;
+    }
+
+    select {
+      background-color: var(--surface);
+      cursor: pointer;
+    }
+
+    textarea:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(24, 78, 74, 0.14);
+    }
+
+    .side-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hint {
+      margin: 6px 0 0;
+      color: var(--ink-soft);
+      font-size: 0.8rem;
+      line-height: 1.55;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .conversion-dialog {
+      width: min(100% - 32px, 460px);
+      max-width: 460px;
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      color: var(--ink);
+      background: var(--surface);
+      box-shadow: 0 20px 60px rgba(28, 33, 30, 0.2);
+    }
+
+    .conversion-dialog::backdrop {
+      background: rgba(20, 28, 25, 0.52);
+      backdrop-filter: blur(3px);
+    }
+
+    .conversion-dialog-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 32px 24px;
+      text-align: center;
+    }
+
+    .progress-heading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .progress-spinner {
+      width: 54px;
+      height: 54px;
+      flex: 0 0 54px;
+      border: 5px solid #dce8e2;
+      border-top-color: var(--accent);
+      border-right-color: #6aab90;
+      border-radius: 50%;
+      animation: spinner-turn 0.65s linear infinite;
+    }
+
+    @keyframes spinner-turn {
+      to { transform: rotate(360deg); }
+    }
+
+    .progress-note {
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: 0.76rem;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #ffffff;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    .secondary {
+      background: var(--surface-subtle);
+      color: var(--ink);
+      border-color: var(--line);
+      font-weight: 600;
+    }
+
+    .secondary:hover {
+      background: #e4e1d7;
+    }
+
+    .topbar .secondary {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .result {
+      margin-top: 24px;
+      padding: 18px 20px;
+      border: 1px solid #bfd6d3;
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+    }
+
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .result-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+    }
+
+    .result p {
+      white-space: pre-wrap;
+      margin: 0 0 14px;
+      font-size: 0.98rem;
+      line-height: 1.8;
+    }
+
+    .result .secondary {
+      padding: 7px 14px;
+      font-size: 0.84rem;
+      background: var(--surface);
+      border-color: #b5ceca;
+      color: var(--accent);
+    }
+
+    .result .secondary:hover {
+      background: #f4f9f8;
+    }
+
+    @media (max-width: 600px) {
+      .tagline,
+      .user-chip {
+        display: none;
+      }
+
+      .page-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .progress-spinner {
+        animation-duration: 1.4s;
+      }
+    }
   </style>
 </head>
 <body>
-  <header><div class="topbar"><div class="brand">SHIFT</div><div class="account-actions"><span class="tagline">{{ session.get('username') }} さん</span><form action="{{ url_for('logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary" type="submit">ログアウト</button></form></div></div></header>
-  <main>
-    <section class="intro"><h1>文章のトーンを変換</h1></section>
+  <header class="site-header">
+    <div class="container topbar">
+      <div class="brand-group">
+        <a class="brand" href="{{ url_for('index') }}">SHIFT</a>
+        <span class="tagline">文脈を保つ言葉遣いリライト</span>
+      </div>
+      <div class="account-actions">
+        <a class="nav-link-btn" href="{{ url_for('history_page') }}">履歴</a>
+        <span class="user-chip">{{ session.get('username') }} さん</span>
+        <form action="{{ url_for('logout') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="secondary" type="submit">ログアウト</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>文章変換</h1>
+        <p class="page-sub">伝えたい内容はそのままに、相手や場面に合う表現へ整えます。</p>
+      </div>
+    </div>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}<div class="notice" role="alert">{{ message }}</div>{% endfor %}
+      {% for category, message in messages %}
+        <div class="notice" role="alert">{{ message }}</div>
+      {% endfor %}
     {% endwith %}
-    <section class="card" aria-labelledby="form-title">
-      <h2 id="form-title" class="section-title">文章を入力</h2>
-      <form action="{{ url_for('convert') }}" method="post">
+
+    <section class="editor-panel" aria-labelledby="form-title">
+      <form id="convert-form" action="{{ url_for('convert') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="original_text">元の文章</label><textarea id="original_text" name="original_text" maxlength="10000" required placeholder="例：明日の会議、時間を変更してもらえる？">{{ original_text }}</textarea></div>
-        <div class="field"><label for="tone">変換トーン</label><select id="tone" name="tone">{% for key, label in tones.items() %}<option value="{{ key }}" {% if selected_tone == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="actions"><button type="submit">文章を変換する</button><span class="hint">一度に入力できる文章は10,000文字までです。</span></div>
+        <div class="form-grid">
+          <div>
+            <div class="field-top">
+              <label id="form-title" for="original_text">元の文章</label>
+              <span class="char-count" id="char-count">0 / 10,000文字</span>
+            </div>
+            <textarea
+              id="original_text"
+              name="original_text"
+              maxlength="10000"
+              required
+              placeholder="例：明日の会議、時間を変更してもらえる？"
+            >{{ original_text }}</textarea>
+            <p class="hint">一度に入力できる文章は10,000文字までです。</p>
+          </div>
+
+          <div class="side-controls">
+            <div>
+              <label for="tone">変換トーン</label>
+              <select id="tone" name="tone">
+                {% for key, label in tones.items() %}
+                  <option value="{{ key }}" {% if selected_tone == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="actions">
+              <button type="submit" id="convert-button">文章を変換する</button>
+            </div>
+          </div>
+        </div>
       </form>
-      {% if result %}<section class="result" aria-live="polite"><strong>変換結果</strong><p id="converted-text">{{ result }}</p><button class="secondary" type="button" id="copy-result">結果をコピー</button></section>{% endif %}
+
+      {% if result %}
+        <section class="result" aria-live="polite">
+          <div class="result-head">
+            <span class="result-label">変換結果</span>
+            <button class="secondary" type="button" id="copy-result">コピー</button>
+          </div>
+          <p id="converted-text">{{ result }}</p>
+        </section>
+      {% endif %}
     </section>
-    <section class="history" aria-labelledby="history-title">
-      <h2 id="history-title">最近の変換履歴</h2>
-      {% if history %}<div class="history-list">{% for item in history %}<article class="history-item"><div class="history-meta"><span>{{ tones.get(item.tone, item.tone) }}</span><time>{{ item.created_at }}</time></div><p class="history-original">入力：{{ item.original_text }}</p><p>結果：{{ item.converted_text }}</p></article>{% endfor %}</div>{% else %}<p class="muted">履歴はまだありません。</p>{% endif %}
-    </section>
+
   </main>
+
+  <dialog class="conversion-dialog" id="conversion-dialog" aria-labelledby="conversion-dialog-title" aria-describedby="conversion-dialog-description">
+    <div class="conversion-dialog-content" role="status" aria-live="polite">
+        <div class="progress-heading">
+          <span class="progress-spinner" aria-hidden="true"></span>
+          <span id="conversion-dialog-title">AIが文章を変換しています</span>
+        </div>
+        <p class="progress-note" id="conversion-dialog-description">変換が終わるまで、この画面を開いたままお待ちください。</p>
+    </div>
+  </dialog>
+
   <script>
+    const textarea = document.querySelector('#original_text');
+    const charCount = document.querySelector('#char-count');
+    const updateCount = () => {
+      if (!textarea || !charCount) return;
+      charCount.textContent = `${textarea.value.length.toLocaleString()} / 10,000文字`;
+    };
+    textarea?.addEventListener('input', updateCount);
+    updateCount();
+
+    const convertForm = document.querySelector('#convert-form');
+    const convertButton = document.querySelector('#convert-button');
+    const conversionDialog = document.querySelector('#conversion-dialog');
+    convertForm?.addEventListener('submit', () => {
+      conversionDialog.showModal();
+      convertForm.setAttribute('aria-busy', 'true');
+      convertButton.disabled = true;
+      convertButton.textContent = '変換中...';
+    });
+    conversionDialog?.addEventListener('cancel', (event) => event.preventDefault());
+
     const copyButton = document.querySelector('#copy-result');
     copyButton?.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(document.querySelector('#converted-text').textContent);
-      copyButton.textContent = 'コピーしました';
+      const text = document.querySelector('#converted-text')?.textContent ?? '';
+      if (!text) return;
+      const originalLabel = copyButton.textContent;
+      const copied = await copyText(text, document.querySelector('#converted-text'));
+      copyButton.textContent = copied ? 'コピー済み' : '文章を選択しました';
+      setTimeout(() => {
+        copyButton.textContent = originalLabel;
+      }, 1800);
     });
+
+    async function copyText(text, sourceElement) {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (_) {
+          // Continue with the legacy copy method on non-secure LAN pages.
+        }
+      }
+
+      const temporary = document.createElement('textarea');
+      temporary.value = text;
+      temporary.setAttribute('readonly', '');
+      temporary.style.position = 'fixed';
+      temporary.style.opacity = '0';
+      document.body.appendChild(temporary);
+      temporary.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (_) {
+        copied = false;
+      }
+      temporary.remove();
+
+      if (!copied && sourceElement) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(sourceElement);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      return copied;
+    }
   </script>
 </body>
 </html>
