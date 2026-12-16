@@ -60,6 +60,8 @@ class DatabaseService:
                     user_id BIGINT UNSIGNED NULL,
                     original_text TEXT NOT NULL,
                     tone VARCHAR(32) NOT NULL,
+                    audience VARCHAR(32) NOT NULL DEFAULT 'unspecified',
+                    custom_instruction VARCHAR(200) NOT NULL DEFAULT '',
                     converted_text TEXT NOT NULL,
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     INDEX idx_conversion_history_created_at (created_at),
@@ -70,6 +72,18 @@ class DatabaseService:
             if cursor.fetchone() is None:
                 cursor.execute(
                     "ALTER TABLE conversion_history ADD COLUMN user_id BIGINT UNSIGNED NULL AFTER id"
+                )
+            cursor.execute("SHOW COLUMNS FROM conversion_history LIKE 'audience'")
+            if cursor.fetchone() is None:
+                cursor.execute(
+                    "ALTER TABLE conversion_history ADD COLUMN audience VARCHAR(32) NOT NULL "
+                    "DEFAULT 'unspecified' AFTER tone"
+                )
+            cursor.execute("SHOW COLUMNS FROM conversion_history LIKE 'custom_instruction'")
+            if cursor.fetchone() is None:
+                cursor.execute(
+                    "ALTER TABLE conversion_history ADD COLUMN custom_instruction VARCHAR(200) "
+                    "NOT NULL DEFAULT '' AFTER audience"
                 )
             cursor.execute(
                 "SHOW INDEX FROM conversion_history WHERE Key_name = %s",
@@ -121,7 +135,7 @@ class HistoryRepository:
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
             cursor.execute(
-                """SELECT id, original_text, tone, converted_text, created_at
+                """SELECT id, original_text, tone, audience, custom_instruction, converted_text, created_at
                    FROM conversion_history WHERE user_id = %s
                    ORDER BY created_at DESC, id DESC LIMIT %s""",
                 (user_id, limit),
@@ -132,13 +146,14 @@ class HistoryRepository:
                 row["created_at"] = row["created_at"].strftime("%Y-%m-%d %H:%M")
         return rows
 
-    def save(self, user_id, original_text, tone, converted_text):
+    def save(self, user_id, original_text, tone, converted_text, audience="unspecified", custom_instruction=""):
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO conversion_history (user_id, original_text, tone, converted_text) "
-                "VALUES (%s, %s, %s, %s)",
-                (user_id, original_text, tone, converted_text),
+                "INSERT INTO conversion_history "
+                "(user_id, original_text, tone, audience, custom_instruction, converted_text) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (user_id, original_text, tone, audience, custom_instruction, converted_text),
             )
         connection.commit()
 

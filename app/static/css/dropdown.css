@@ -115,3 +115,16 @@
     .tone-select-frame.is-open .tone-select-arrow {
       transform: rotate(135deg);
     }
+
+    .history-page .tone-menu,
+    .history-page .tone-select-frame.opens-left .tone-menu {
+      top: 100%;
+      right: auto;
+      left: 0;
+      transform: translateY(-8px);
+    }
+
+    .history-page .tone-select-frame.is-open .tone-menu,
+    .history-page .tone-select-frame.opens-left.is-open .tone-menu {
+      transform: translateY(0);
+    }

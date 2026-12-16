@@ -53,6 +53,8 @@
       transform-style: preserve-3d;
       animation: word-orbit-turn 34s linear infinite;
       animation-play-state: paused;
+      visibility: hidden;
+      will-change: transform;
     }
 
     .word-orbit__track {
@@ -218,11 +220,16 @@
     .toolbar {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 16px;
+      gap: 18px 24px;
+      align-items: end;
       margin-bottom: 24px;
     }
 
-    .filter-label {
+    .filter-field {
+      min-width: 0;
+    }
+
+    .filter-field > label {
       display: block;
       margin-bottom: 7px;
       color: var(--ink);
@@ -230,14 +237,8 @@
       font-weight: 700;
     }
 
-    @media (min-width: 680px) {
-      .toolbar {
-        grid-template-columns: minmax(0, 1.5fr) minmax(220px, 1fr) auto;
-        align-items: center;
-      }
-    }
-
-    .toolbar > input[type="search"] {
+    .filter-field > input[type="search"] {
+      display: block;
       width: 100%;
       height: 54px;
       border: 1px solid #343a40;
@@ -249,19 +250,58 @@
       font-size: 0.9rem;
     }
 
-    .toolbar > input[type="search"]:focus {
+    .filter-field > input[type="search"]:focus {
       outline: none;
       border-color: #202428;
       box-shadow: 0 0 0 3px rgba(32, 36, 40, 0.09);
     }
 
-    
+    .filter-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--ink);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    @media (min-width: 900px) {
+      .toolbar {
+        grid-template-columns: minmax(0, 1.5fr) minmax(170px, 0.85fr) minmax(190px, 1fr) auto;
+        align-items: end;
+      }
+
+      .toolbar-actions {
+        grid-column: 4;
+        align-self: center;
+        justify-content: flex-end;
+      }
+    }
 
     .visible-count {
       font-size: 0.84rem;
       color: var(--ink-soft);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .filter-reset {
+      padding: 8px 14px;
+      border-color: var(--line-strong);
+      background: #fff;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .filter-reset:hover {
+      border-color: var(--ink);
+      background: var(--surface-subtle);
     }
 
     .selection-toolbar {
@@ -346,6 +386,13 @@
       background: #f1f1ef;
       padding: 2px 9px;
       border-radius: 5px;
+    }
+
+    .audience-badge {
+      padding: 2px 9px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      color: var(--ink-soft);
     }
 
     .text-block {

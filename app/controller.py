@@ -145,7 +145,7 @@ class ShiftController:
         except pymysql.MySQLError:
             self.app.logger.exception("Could not load conversion history page")
             flash("履歴データベースに接続できません。.env と Docker の起動状態を確認してください。", "error")
-        return render_template("history.html", tones=TONES, history=history)
+        return render_template("history.html", tones=TONES, audiences=AUDIENCES, history=history)
 
     def delete_history(self):
         raw_ids = request.form.getlist("history_ids")
@@ -210,6 +210,8 @@ class ShiftController:
                 history_original,
                 selected_tone,
                 converted_text,
+                audience=selected_audience,
+                custom_instruction=custom_instruction,
             )
             history = self.history.list_for_user(session["user_id"], limit=HISTORY_PAGE_SIZE)
             return render_template(

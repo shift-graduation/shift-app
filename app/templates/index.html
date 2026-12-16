@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="文章の意味を保ちながら、目的に合った言葉遣いへ変換します。">
   <title>SHIFT | 言葉遣い変換</title>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown.css') }}">
 </head>
@@ -161,33 +162,7 @@
     </div>
   </dialog>
 
-  <script src="{{ url_for('static', filename='js/choice-picker.js') }}"></script>
   <script>
-    const orbitBody = document.querySelector('.word-orbit__body');
-    if (orbitBody) {
-      const orbitStorageKey = 'shift-orbit-started-at';
-      const orbitDurationMs = 34000;
-      const syncOrbitPhase = () => {
-        let orbitStartedAt;
-        try {
-          orbitStartedAt = Number(sessionStorage.getItem(orbitStorageKey));
-          if (!Number.isFinite(orbitStartedAt) || orbitStartedAt <= 0) {
-            orbitStartedAt = Date.now();
-            sessionStorage.setItem(orbitStorageKey, String(orbitStartedAt));
-          }
-        } catch (_) {
-          orbitStartedAt = Date.now();
-        }
-        const orbitElapsed = ((Date.now() - orbitStartedAt) % orbitDurationMs + orbitDurationMs) % orbitDurationMs;
-        orbitBody.style.animationDelay = `-${orbitElapsed}ms`;
-        orbitBody.style.animationPlayState = 'running';
-      };
-      window.addEventListener('pageshow', syncOrbitPhase);
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncOrbitPhase();
-      });
-    }
-
     const letterRain = document.querySelector('#letter-rain');
     if (letterRain) {
       const glyphs = 'あいうえおかきくけこさしすせそたちつてとなにぬねのまみむめもやゆよらりるれろわをんSHIFTshift';
@@ -211,6 +186,75 @@
         letterRain.appendChild(letter);
       }
     }
+
+    document.querySelectorAll('[data-choice-picker]').forEach((frame) => {
+      const trigger = frame.querySelector('.tone-select-trigger');
+      const valueInput = frame.querySelector('input[type="hidden"]');
+      const selectedLabel = frame.querySelector('[data-choice-label]');
+      const options = Array.from(frame.querySelectorAll('.tone-option'));
+
+      const setMenuOpen = (isOpen, focusSelected = false) => {
+        const spaceOnRight = window.innerWidth - trigger.getBoundingClientRect().right;
+        const menuWidth = Math.min(280, window.innerWidth - 32);
+        frame.classList.toggle('opens-left', spaceOnRight < menuWidth + 12);
+        frame.classList.toggle('is-open', isOpen);
+        trigger.setAttribute('aria-expanded', String(isOpen));
+        if (isOpen && focusSelected) {
+          (options.find((option) => option.dataset.value === valueInput.value) ?? options[0])?.focus();
+        }
+      };
+
+      frame.addEventListener('mouseenter', () => setMenuOpen(true));
+      frame.addEventListener('mouseleave', () => {
+        if (!options.includes(document.activeElement)) setMenuOpen(false);
+      });
+      frame.addEventListener('focusout', () => {
+        setTimeout(() => {
+          if (!frame.contains(document.activeElement)) setMenuOpen(false);
+        }, 0);
+      });
+
+      trigger.addEventListener('click', (event) => {
+        setMenuOpen(!frame.classList.contains('is-open'), event.detail === 0);
+      });
+      trigger.addEventListener('keydown', (event) => {
+        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+          event.preventDefault();
+          setMenuOpen(true, true);
+        } else if (event.key === 'Escape') {
+          setMenuOpen(false);
+        }
+      });
+
+      options.forEach((option, index) => {
+        option.addEventListener('click', () => {
+          valueInput.value = option.dataset.value ?? '';
+          selectedLabel.textContent = option.textContent.trim();
+          options.forEach((item) => item.setAttribute('aria-selected', String(item === option)));
+          setMenuOpen(false);
+          trigger.focus();
+        });
+
+        option.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            const direction = event.key === 'ArrowDown' ? 1 : -1;
+            options[(index + direction + options.length) % options.length]?.focus();
+          } else if (event.key === 'Home' || event.key === 'End') {
+            event.preventDefault();
+            options[event.key === 'Home' ? 0 : options.length - 1]?.focus();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            setMenuOpen(false);
+            trigger.focus();
+          }
+        });
+      });
+
+      document.addEventListener('pointerdown', (event) => {
+        if (!frame.contains(event.target)) setMenuOpen(false);
+      });
+    });
 
     const textarea = document.querySelector('#original_text');
     const charCount = document.querySelector('#char-count');

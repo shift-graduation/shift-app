@@ -55,6 +55,8 @@
       transform-style: preserve-3d;
       animation: word-orbit-turn 34s linear infinite;
       animation-play-state: paused;
+      visibility: hidden;
+      will-change: transform;
     }
 
     .word-orbit__track {

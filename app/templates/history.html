@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SHIFTの言葉遣い変換履歴を確認できます。">
   <title>変換履歴 | SHIFT</title>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/history.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown.css') }}">
 </head>
-<body>
+<body class="history-page">
   <div class="word-orbit" aria-hidden="true">
     <div class="word-orbit__body">
       <div class="word-orbit__track"></div>
@@ -57,9 +58,27 @@
           <input
             type="search"
             id="history-search"
-            placeholder="元の文章や変換後の文章から検索..."
+            placeholder="元の文章・変換結果・追加指定・添付ファイル名を検索..."
             aria-label="履歴を検索"
           >
+        </div>
+        <div class="filter-field">
+          <span class="filter-label" id="history-audience-label">相手・目的</span>
+          <div class="tone-select-frame" id="audience-filter-frame" data-choice-picker>
+            <input type="hidden" id="audience-filter" value="">
+            <button type="button" id="audience-filter-trigger" class="tone-select-trigger" aria-labelledby="history-audience-label audience-filter-value-label" aria-haspopup="listbox" aria-expanded="false" aria-controls="audience-filter-options">
+              <span id="audience-filter-value-label" data-choice-label>すべての相手・目的</span>
+              <span class="tone-select-arrow" aria-hidden="true"></span>
+            </button>
+            <div class="tone-menu">
+              <div class="tone-menu-panel" id="audience-filter-options" role="listbox" aria-labelledby="history-audience-label">
+                <button type="button" class="tone-option" role="option" data-value="" aria-selected="true" tabindex="-1">すべての相手・目的</button>
+                {% for key, label in audiences.items() %}
+                  <button type="button" class="tone-option" role="option" data-value="{{ key }}" aria-selected="false" tabindex="-1">{{ label }}</button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
         </div>
         <div class="filter-field">
           <span class="filter-label" id="history-tone-label">変換トーン</span>
@@ -79,23 +98,27 @@
             </div>
           </div>
         </div>
-        <span class="visible-count" id="visible-count">{{ history|length }}件表示</span>
+        <div class="toolbar-actions">
+          <span class="visible-count" id="visible-count">{{ history|length }}件表示</span>
+          <button type="button" class="filter-reset" id="reset-filters">リセット</button>
+        </div>
       </div>
 
       <form id="history-form" action="{{ url_for('delete_history') }}" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="selection-toolbar">
-          <label><input type="checkbox" id="select-all">すべて選択</label>
+          <label><input type="checkbox" id="select-all">表示中をすべて選択</label>
           <span class="visible-count" id="selected-count">0件選択中</span>
           <button type="submit" id="delete-selected" disabled>選択した履歴を削除</button>
         </div>
 
         <div class="history-list" id="history-list">
           {% for item in history %}
-            <article class="history-card" data-tone="{{ item.tone }}">
+            <article class="history-card" data-tone="{{ item.tone }}" data-audience="{{ item.audience }}">
               <div class="history-meta">
                 <div class="meta-left">
                   <span class="tone-badge">{{ tones.get(item.tone, item.tone) }}</span>
+                  <span class="audience-badge">{{ audiences.get(item.audience, item.audience) }}</span>
                   <time>{{ item.created_at }}</time>
                 </div>
                 <div class="card-actions">
@@ -106,6 +129,12 @@
                   <button type="button" class="copy-btn">変換結果をコピー</button>
                 </div>
               </div>
+              {% if item.custom_instruction %}
+                <div class="text-block">
+                  <span class="block-label">追加指定</span>
+                  <p class="block-body instruction-body">{{ item.custom_instruction }}</p>
+                </div>
+              {% endif %}
               <div class="text-block">
                 <span class="block-label">元の文章</span>
                 <p class="block-body original-body">{{ item.original_text }}</p>
@@ -140,33 +169,10 @@
 
   <script src="{{ url_for('static', filename='js/choice-picker.js') }}"></script>
   <script>
-    const orbitBody = document.querySelector('.word-orbit__body');
-    if (orbitBody) {
-      const orbitStorageKey = 'shift-orbit-started-at';
-      const orbitDurationMs = 34000;
-      const syncOrbitPhase = () => {
-        let orbitStartedAt;
-        try {
-          orbitStartedAt = Number(sessionStorage.getItem(orbitStorageKey));
-          if (!Number.isFinite(orbitStartedAt) || orbitStartedAt <= 0) {
-            orbitStartedAt = Date.now();
-            sessionStorage.setItem(orbitStorageKey, String(orbitStartedAt));
-          }
-        } catch (_) {
-          orbitStartedAt = Date.now();
-        }
-        const orbitElapsed = ((Date.now() - orbitStartedAt) % orbitDurationMs + orbitDurationMs) % orbitDurationMs;
-        orbitBody.style.animationDelay = `-${orbitElapsed}ms`;
-        orbitBody.style.animationPlayState = 'running';
-      };
-      window.addEventListener('pageshow', syncOrbitPhase);
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncOrbitPhase();
-      });
-    }
-
     const searchInput = document.querySelector('#history-search');
     const toneFilter = document.querySelector('#tone-filter');
+    const audienceFilter = document.querySelector('#audience-filter');
+    const resetFilters = document.querySelector('#reset-filters');
     const cards = Array.from(document.querySelectorAll('.history-card'));
     const countLabel = document.querySelector('#visible-count');
     const filterEmpty = document.querySelector('#filter-empty');
@@ -182,25 +188,29 @@
 
     const updateSelection = () => {
       const selected = historyCheckboxes.filter((checkbox) => checkbox.checked).length;
+      const visibleCheckboxes = historyCheckboxes.filter((checkbox) => !checkbox.closest('.history-card')?.hidden);
+      const visibleSelected = visibleCheckboxes.filter((checkbox) => checkbox.checked).length;
       if (selectionCount) selectionCount.textContent = `${selected}件選択中`;
       if (deleteSelected) deleteSelected.disabled = selected === 0;
       if (selectAll) {
-        selectAll.checked = historyCheckboxes.length > 0 && selected === historyCheckboxes.length;
-        selectAll.indeterminate = selected > 0 && selected < historyCheckboxes.length;
+        selectAll.checked = visibleCheckboxes.length > 0 && visibleSelected === visibleCheckboxes.length;
+        selectAll.indeterminate = visibleSelected > 0 && visibleSelected < visibleCheckboxes.length;
       }
     };
 
     const applyFilter = () => {
       const keyword = (searchInput?.value ?? '').trim().toLowerCase();
       const selectedTone = toneFilter?.value ?? '';
+      const selectedAudience = audienceFilter?.value ?? '';
       let visible = 0;
 
       cards.forEach((card) => {
         const cardTone = card.dataset.tone ?? '';
         const text = card.textContent.toLowerCase();
         const matchesTone = !selectedTone || cardTone === selectedTone;
+        const matchesAudience = !selectedAudience || card.dataset.audience === selectedAudience;
         const matchesKeyword = !keyword || text.includes(keyword);
-        const show = matchesTone && matchesKeyword;
+        const show = matchesTone && matchesAudience && matchesKeyword;
         card.hidden = !show;
         if (show) visible += 1;
       });
@@ -211,14 +221,34 @@
       if (filterEmpty) {
         filterEmpty.hidden = visible > 0;
       }
+      updateSelection();
     };
 
     searchInput?.addEventListener('input', applyFilter);
     toneFilter?.addEventListener('change', applyFilter);
+    audienceFilter?.addEventListener('change', applyFilter);
+    resetFilters?.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      [
+        { input: toneFilter, frame: document.querySelector('#tone-filter-frame') },
+        { input: audienceFilter, frame: document.querySelector('#audience-filter-frame') },
+      ].forEach(({ input, frame }) => {
+        if (!input || !frame) return;
+        input.value = '';
+        const options = Array.from(frame.querySelectorAll('.tone-option'));
+        options.forEach((option) => option.setAttribute('aria-selected', String(option.dataset.value === '')));
+        const defaultOption = options.find((option) => option.dataset.value === '');
+        const selectedLabel = frame.querySelector('[data-choice-label]');
+        if (defaultOption && selectedLabel) selectedLabel.textContent = defaultOption.textContent.trim();
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      applyFilter();
+      searchInput?.focus();
+    });
     historyCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', updateSelection));
     selectAll?.addEventListener('change', () => {
       historyCheckboxes.forEach((checkbox) => {
-        checkbox.checked = selectAll.checked;
+        if (!checkbox.closest('.history-card')?.hidden) checkbox.checked = selectAll.checked;
       });
       updateSelection();
     });

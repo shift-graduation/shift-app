@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page == 'register' %}アカウント作成{% else %}ログイン{% endif %} | SHIFT</title>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
 </head>
 <body>
@@ -68,30 +69,6 @@
       window.setTimeout(clearLoginFields, 150);
     }
 
-    const orbitBody = document.querySelector('.word-orbit__body');
-    if (orbitBody) {
-      const orbitStorageKey = 'shift-orbit-started-at';
-      const orbitDurationMs = 34000;
-      const syncOrbitPhase = () => {
-        let orbitStartedAt;
-        try {
-          orbitStartedAt = Number(sessionStorage.getItem(orbitStorageKey));
-          if (!Number.isFinite(orbitStartedAt) || orbitStartedAt <= 0) {
-            orbitStartedAt = Date.now();
-            sessionStorage.setItem(orbitStorageKey, String(orbitStartedAt));
-          }
-        } catch (_) {
-          orbitStartedAt = Date.now();
-        }
-        const orbitElapsed = ((Date.now() - orbitStartedAt) % orbitDurationMs + orbitDurationMs) % orbitDurationMs;
-        orbitBody.style.animationDelay = `-${orbitElapsed}ms`;
-        orbitBody.style.animationPlayState = 'running';
-      };
-      window.addEventListener('pageshow', syncOrbitPhase);
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncOrbitPhase();
-      });
-    }
   </script>
 </body>
 </html>
