@@ -11,7 +11,7 @@ Dockerが起動している間に使えます。別PCからは同じLANに接続
 
 GitHubリポジトリ: https://github.com/shift-graduation/shift-app
 
-## 2人で作業する準備
+## 2人で作業する　準備
 
 ### 1. メンバーに書き込み権限を付ける
 
