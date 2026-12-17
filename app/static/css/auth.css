@@ -62,21 +62,26 @@
     .word-orbit__track {
       position: absolute;
       inset: 5%;
-      border: 1px solid rgba(36, 40, 45, 0.2);
+      border: 1.5px solid rgba(36, 40, 45, 0.42);
+      border-top-color: rgba(36, 40, 45, 0.62);
+      border-bottom-color: rgba(36, 40, 45, 0.24);
       border-radius: 50%;
-      box-shadow: 0 0 28px rgba(36, 40, 45, 0.035), inset 0 0 24px rgba(36, 40, 45, 0.025);
+      box-shadow: 0 0 28px rgba(36, 40, 45, 0.09), inset 0 0 24px rgba(36, 40, 45, 0.06);
     }
 
     .word-orbit__track--cross {
       inset: 10%;
       border-style: dashed;
-      border-color: rgba(65, 70, 76, 0.18);
+      border-color: rgba(65, 70, 76, 0.24);
+      border-left-color: rgba(65, 70, 76, 0.42);
       transform: rotateY(62deg) rotateX(12deg);
     }
 
     .word-orbit__track--inner {
       inset: 25%;
-      border-color: rgba(36, 40, 45, 0.13);
+      border-color: rgba(36, 40, 45, 0.34);
+      border-top-color: rgba(36, 40, 45, 0.5);
+      border-bottom-color: rgba(36, 40, 45, 0.2);
       transform: rotateY(-48deg);
     }
 

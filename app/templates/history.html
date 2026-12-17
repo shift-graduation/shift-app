@@ -113,33 +113,41 @@
         <div class="history-list" id="history-list">
           {% for item in history %}
             <article class="history-card" data-tone="{{ item.tone }}" data-audience="{{ item.audience }}">
-              <div class="history-meta">
-                <div class="meta-left">
-                  <span class="tone-badge">{{ tones.get(item.tone, item.tone) }}</span>
-                  <span class="audience-badge">{{ audiences.get(item.audience, item.audience) }}</span>
-                  <time>{{ item.created_at }}</time>
-                </div>
-                <div class="card-actions">
-                  <label class="select-entry">
-                    <input type="checkbox" name="history_ids" value="{{ item.id }}" class="history-checkbox">
-                    選択
-                  </label>
-                  <button type="button" class="copy-btn">変換結果をコピー</button>
-                </div>
+              <div class="history-row">
+                <label class="select-entry" aria-label="この履歴を選択">
+                  <input type="checkbox" name="history_ids" value="{{ item.id }}" class="history-checkbox">
+                </label>
+                <button type="button" class="history-toggle" aria-expanded="false" aria-controls="history-details-{{ loop.index }}">
+                  <span class="history-summary-main">
+                    <span class="history-summary-title">{{ item.original_text }}</span>
+                    <span class="history-summary-meta">
+                      <span class="tone-badge">{{ tones.get(item.tone, item.tone) }}</span>
+                      <span class="audience-badge">{{ audiences.get(item.audience, item.audience) }}</span>
+                      {% if item.custom_instruction %}<span class="instruction-badge">追加指定あり</span>{% endif %}
+                      <time>{{ item.created_at }}</time>
+                    </span>
+                  </span>
+                  <span class="history-chevron" aria-hidden="true"></span>
+                </button>
               </div>
-              {% if item.custom_instruction %}
+              <div class="history-details" id="history-details-{{ loop.index }}" hidden>
+                {% if item.custom_instruction %}
+                  <div class="text-block">
+                    <span class="block-label">追加指定</span>
+                    <p class="block-body instruction-body">{{ item.custom_instruction }}</p>
+                  </div>
+                {% endif %}
                 <div class="text-block">
-                  <span class="block-label">追加指定</span>
-                  <p class="block-body instruction-body">{{ item.custom_instruction }}</p>
+                  <span class="block-label">元の文章</span>
+                  <p class="block-body original-body">{{ item.original_text }}</p>
                 </div>
-              {% endif %}
-              <div class="text-block">
-                <span class="block-label">元の文章</span>
-                <p class="block-body original-body">{{ item.original_text }}</p>
-              </div>
-              <div class="text-block">
-                <span class="block-label">変換後の文章</span>
-                <p class="block-body converted-body">{{ item.converted_text }}</p>
+                <div class="text-block converted-text-block">
+                  <div class="converted-heading">
+                    <span class="block-label">変換後の文章</span>
+                    <button type="button" class="copy-btn">変換結果をコピー</button>
+                  </div>
+                  <p class="block-body converted-body">{{ item.converted_text }}</p>
+                </div>
               </div>
             </article>
           {% endfor %}
@@ -183,6 +191,15 @@
     const deleteDialogCount = document.querySelector('#delete-dialog-count');
     const confirmDelete = document.querySelector('#confirm-delete');
     const cancelDelete = document.querySelector('#cancel-delete');
+
+    document.querySelectorAll('.history-toggle').forEach((toggle) => {
+      const details = document.getElementById(toggle.getAttribute('aria-controls'));
+      toggle.addEventListener('click', () => {
+        const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!isExpanded));
+        if (details) details.hidden = isExpanded;
+      });
+    });
 
     const updateSelection = () => {
       const selected = historyCheckboxes.filter((checkbox) => checkbox.checked).length;

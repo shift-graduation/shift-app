@@ -36,7 +36,9 @@
           <div class="field">
             <label for="username">ユーザー名</label>
             <input id="username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.-]+" autocomplete="{{ 'off' if page == 'login' and clear_login_fields|default(false) else 'username' }}" required>
-            <p class="hint">半角英数字と . _ - を使えます（3〜32文字）。</p>
+            {% if page == 'register' %}
+              <p class="hint">半角英数字と . _ - を使えます（3〜32文字）。</p>
+            {% endif %}
           </div>
           <div class="field">
             <label for="password">パスワード</label>
