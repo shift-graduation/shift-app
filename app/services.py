@@ -113,6 +113,15 @@ class AccountRepository:
             )
             return cursor.fetchone()
 
+    def find_by_id(self, user_id):
+        connection = self.database.ensure_schema()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, username, password_hash FROM app_users WHERE id = %s",
+                (user_id,),
+            )
+            return cursor.fetchone()
+
     def create(self, username, password):
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
@@ -123,6 +132,39 @@ class AccountRepository:
             user_id = cursor.lastrowid
         connection.commit()
         return user_id
+
+    def update_username(self, user_id, username):
+        connection = self.database.ensure_schema()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE app_users SET username = %s WHERE id = %s",
+                (username, user_id),
+            )
+        connection.commit()
+
+    def update_password(self, user_id, password):
+        connection = self.database.ensure_schema()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE app_users SET password_hash = %s WHERE id = %s",
+                (generate_password_hash(password), user_id),
+            )
+        connection.commit()
+
+    def update_account(self, user_id, username, password=None):
+        connection = self.database.ensure_schema()
+        assignments = ["username = %s"]
+        values = [username]
+        if password is not None:
+            assignments.append("password_hash = %s")
+            values.append(generate_password_hash(password))
+        values.append(user_id)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE app_users SET {', '.join(assignments)} WHERE id = %s",
+                values,
+            )
+        connection.commit()
 
 
 class HistoryRepository:

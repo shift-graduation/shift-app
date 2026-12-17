@@ -27,7 +27,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"></path></svg>
           <span>変換画面</span>
         </a>
-        <span class="user-chip">{{ session.get('username') }} さん</span>
+        <a class="user-chip user-chip-link" href="{{ url_for('account_settings') }}" aria-label="アカウント設定を開く" title="アカウント設定">{{ session.get('username') }} さん</a>
         <form action="{{ url_for('logout') }}" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit">ログアウト</button>
