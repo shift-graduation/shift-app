@@ -45,7 +45,6 @@ class ShiftController:
         self.app.errorhandler(413)(self.upload_too_large)
         self.app.add_url_rule("/login", "login", self.login, methods=["GET", "POST"])
         self.app.add_url_rule("/register", "register", self.register, methods=["GET", "POST"])
-        self.app.add_url_rule("/account", "account_settings", self.account_settings, methods=["GET", "POST"])
         self.app.add_url_rule("/logout", "logout", self.logout, methods=["POST"])
         self.app.add_url_rule("/", "index", self.index, methods=["GET"])
         self.app.add_url_rule("/history", "history_page", self.history_page, methods=["GET"])
@@ -115,50 +114,6 @@ class ShiftController:
                     self.app.logger.exception("Could not create account")
                     flash("アカウントを作成できませんでした。データベースを確認してください。", "error")
         return render_template("auth.html", page="register")
-
-    def account_settings(self):
-        if request.method == "POST":
-            user_id = session["user_id"]
-            username = request.form.get("username", "").strip()
-            current_password = request.form.get("current_password", "")
-            new_password = request.form.get("new_password", "")
-            confirm_password = request.form.get("confirm_password", "")
-            password_requested = any((current_password, new_password, confirm_password))
-
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
-                flash("ユーザー名は半角英数字と . _ - を使い、3～32文字で入力してください。", "error")
-            elif password_requested and not all((current_password, new_password, confirm_password)):
-                flash("パスワードを変更する場合は、現在のパスワードと新しいパスワードをすべて入力してください。", "error")
-            elif password_requested and len(new_password) < 8:
-                flash("新しいパスワードは8文字以上にしてください。", "error")
-            elif password_requested and new_password != confirm_password:
-                flash("新しいパスワードと確認用パスワードが一致しません。", "error")
-            elif not password_requested and username == session.get("username"):
-                flash("保存する変更がありません。", "error")
-            else:
-                try:
-                    if password_requested:
-                        account = self.accounts.find_by_id(user_id)
-                        if not account or not check_password_hash(account["password_hash"], current_password):
-                            flash("現在のパスワードが違います。", "error")
-                            return render_template("account.html")
-
-                    self.accounts.update_account(
-                        user_id,
-                        username,
-                        password=new_password if password_requested else None,
-                    )
-                    session["username"] = username
-                    flash("変更を保存しました。", "success")
-                except pymysql.IntegrityError:
-                    self.database.rollback_request_connection()
-                    flash("そのユーザー名はすでに使われています。", "error")
-                except pymysql.MySQLError:
-                    self.database.rollback_request_connection()
-                    self.app.logger.exception("Could not update account settings")
-                    flash("アカウント設定を保存できませんでした。データベースを確認してください。", "error")
-
-        return render_template("account.html")
 
     def logout(self):
         session.clear()
