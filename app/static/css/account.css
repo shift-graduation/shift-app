@@ -1,0 +1,89 @@
+.account-main {
+  align-items: stretch;
+  flex-direction: column;
+  padding-top: 0;
+}
+
+.account-heading-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  width: min(100% - 48px, 1200px);
+  min-height: 130px;
+  margin: 0 auto;
+}
+
+.account-heading-row h1 {
+  grid-column: 2;
+  justify-self: center;
+  margin: 0;
+}
+
+.back-button {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid #202428;
+  border-radius: 2px;
+  background: #202428;
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  box-shadow: 0 2px 7px rgba(32, 36, 40, 0.16);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.back-button:hover {
+  border-color: #202428;
+  background: #fff;
+  color: #202428;
+  box-shadow: 0 3px 10px rgba(32, 36, 40, 0.2);
+  transform: translateY(-1px);
+}
+
+.back-button svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.back-button:focus-visible {
+  outline: 2px solid #69716f;
+  outline-offset: 3px;
+}
+
+.account-section {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.account-section:first-of-type {
+  margin-top: 0;
+}
+
+.account-section h2 {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.notice-success {
+  border-color: #bdd8ca;
+  background: #eff8f1;
+  color: #28573a;
+}
+
+.password-hint {
+  margin-bottom: 14px;
+}

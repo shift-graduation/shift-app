@@ -145,6 +145,24 @@
       white-space: nowrap;
     }
 
+    .user-chip.user-chip-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      transition: color 0.18s ease;
+    }
+
+    .user-chip-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .account-actions :focus-visible {
+      outline: 2px solid #69716f;
+      outline-offset: 3px;
+    }
+
     .nav-link-btn {
       display: inline-flex;
       align-items: center;
@@ -669,6 +687,21 @@
       .tagline,
       .user-chip {
         display: none;
+      }
+
+      .account-actions {
+        gap: 6px;
+      }
+
+      .account-actions .nav-link-btn span {
+        display: none;
+      }
+
+      .user-chip.user-chip-link {
+        max-width: min(38vw, 160px);
+        overflow: hidden;
+        padding-inline: 8px;
+        text-overflow: ellipsis;
       }
 
       .word-orbit {
