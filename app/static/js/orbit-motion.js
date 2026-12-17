@@ -1,93 +1,317 @@
 (() => {
-  const orbit = document.querySelector('.word-orbit__body');
-  if (!orbit) return;
+  const orbitBody = document.querySelector('.word-orbit__body');
+  if (!orbitBody) return;
 
-  const storageKey = 'shift-orbit-started-at';
-  const durationMs = 34000;
+  const STORAGE_KEY = 'shift-orbit-motion-state-v5';
+  const TIME_STEP_MS = 16;
+  const RING_SETTINGS = [
+    { id: 'outer', selector: '[data-orbit-ring="outer"]', durationMs: 34000, boostMs: 3000, peakSpeed: 68, baseTransform: 'rotateX(66deg) rotateY(-18deg)' },
+    { id: 'cross', selector: '[data-orbit-ring="cross"]', durationMs: 46000, boostMs: 3700, peakSpeed: 54, baseTransform: 'rotateX(24deg) rotateY(62deg)' },
+    { id: 'inner', selector: '[data-orbit-ring="inner"]', durationMs: 27000, boostMs: 3300, peakSpeed: 62, baseTransform: 'rotateX(-48deg) rotateY(22deg)' },
+  ];
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const smoothstep = (value) => value * value * (3 - 2 * value);
+  const normalizeQuaternion = ({ x, y, z, w }) => {
+    const length = Math.hypot(x, y, z, w) || 1;
+    return { x: x / length, y: y / length, z: z / length, w: w / length };
+  };
+  const multiplyQuaternions = (left, right) => normalizeQuaternion({
+    x: left.w * right.x + left.x * right.w + left.y * right.z - left.z * right.y,
+    y: left.w * right.y - left.x * right.z + left.y * right.w + left.z * right.x,
+    z: left.w * right.z + left.x * right.y - left.y * right.x + left.z * right.w,
+    w: left.w * right.w - left.x * right.x - left.y * right.y - left.z * right.z,
+  });
+  const randomSeed = () => {
+    const seed = new Uint32Array(1);
+    window.crypto.getRandomValues(seed);
+    return seed[0] || 1;
+  };
 
-  const syncOrbitPhase = () => {
-    let startedAt;
-    try {
-      startedAt = Number(window.sessionStorage.getItem(storageKey));
-      if (!Number.isFinite(startedAt) || startedAt <= 0) {
-        startedAt = Date.now();
-        window.sessionStorage.setItem(storageKey, String(startedAt));
+  class OrbitRing {
+    constructor(settings, element, savedState, savedAt, now) {
+      this.settings = settings;
+      this.element = element;
+      this.orientation = { x: 0, y: 0, z: 0, w: 1 };
+      this.lastUpdatedAt = now;
+      this.segmentStartedAt = now;
+      this.segmentDurationMs = 3000;
+      this.startVelocity = { x: 0, y: 0, z: 0 };
+      this.targetVelocity = { x: 0, y: 0, z: 0 };
+      this.randomState = randomSeed();
+      this.boost = null;
+
+      element.style.transform = settings.baseTransform;
+      element.style.transformOrigin = '50% 50%';
+      element.style.willChange = 'transform, rotate';
+
+      if (this.canRestore(savedState)) {
+        this.orientation = normalizeQuaternion(savedState.orientation);
+        this.lastUpdatedAt = savedAt;
+        this.segmentStartedAt = savedState.segmentStartedAt;
+        this.segmentDurationMs = savedState.segmentDurationMs;
+        this.startVelocity = { ...savedState.startVelocity };
+        this.targetVelocity = { ...savedState.targetVelocity };
+        this.randomState = savedState.randomState >>> 0 || 1;
+        this.boost = savedState.boost && Number.isFinite(savedState.boost.startedAt)
+          ? savedState.boost
+          : null;
+        this.advanceTo(now);
+      } else {
+        this.startVelocity = this.randomVelocity(this.baseSpeed * (0.5 + this.random() * 0.5));
+        this.targetVelocity = { ...this.startVelocity };
+        this.startNextSegment(now, this.startVelocity);
       }
-    } catch (_) {
-      startedAt = Date.now();
+      this.render();
     }
 
-    const elapsed = ((Date.now() - startedAt) % durationMs + durationMs) % durationMs;
-    orbit.style.animationDelay = `-${elapsed}ms`;
-    orbit.style.animationPlayState = 'running';
-    orbit.style.visibility = 'visible';
-  };
-
-  syncOrbitPhase();
-  window.addEventListener('pageshow', syncOrbitPhase);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) syncOrbitPhase();
-  });
-
-  let speedBoostStartedAt = 0;
-  let speedBoostUntil = 0;
-  let speedBoostFrame = 0;
-  let currentSpeed = 1;
-  let speedBoostFrom = 1;
-  let directionSpin;
-  const peakSpeed = 68;
-  const decelerateMs = 3000;
-
-  const getOrbitAnimation = () => orbit.getAnimations().find((animation) =>
-    animation.animationName === 'word-orbit-turn'
-  );
-
-  const animateSpeedBoost = (now) => {
-    const animation = getOrbitAnimation();
-    if (!animation) {
-      speedBoostFrame = 0;
-      return;
+    get baseSpeed() {
+      return 360000 / this.settings.durationMs;
     }
 
-    if (now >= speedBoostUntil) {
-      currentSpeed = 1;
-      animation.playbackRate = 1;
-      speedBoostFrame = 0;
-      return;
+    canRestore(state) {
+      const vectorIsValid = (vector) => vector
+        && Number.isFinite(vector.x) && Number.isFinite(vector.y) && Number.isFinite(vector.z);
+      const quaternionIsValid = (quaternion) => quaternion
+        && Number.isFinite(quaternion.x) && Number.isFinite(quaternion.y)
+        && Number.isFinite(quaternion.z) && Number.isFinite(quaternion.w);
+      return state
+        && state.id === this.settings.id
+        && quaternionIsValid(state.orientation)
+        && Number.isFinite(state.segmentStartedAt)
+        && Number.isFinite(state.segmentDurationMs) && state.segmentDurationMs > 0
+        && vectorIsValid(state.startVelocity)
+        && vectorIsValid(state.targetVelocity)
+        && Number.isFinite(state.randomState);
     }
 
-    const progress = Math.max(0, (now - speedBoostStartedAt) / decelerateMs);
-    const remaining = 1 - progress;
-    currentSpeed = 1 + (speedBoostFrom - 1) * remaining * remaining;
-    animation.playbackRate = currentSpeed;
-    speedBoostFrame = window.requestAnimationFrame(animateSpeedBoost);
-  };
-
-  document.addEventListener('click', (event) => {
-    if (event.button !== 0 || !(event.target instanceof Element)) return;
-    if (event.target.closest('a, button, input, textarea, select, label, summary, dialog, [role="button"], [role="option"], [contenteditable="true"]')) return;
-    if (!getOrbitAnimation()) return;
-
-    const now = performance.now();
-    speedBoostFrom = peakSpeed;
-    speedBoostStartedAt = now;
-    speedBoostUntil = now + decelerateMs;
-    getOrbitAnimation().playbackRate = peakSpeed;
-    currentSpeed = peakSpeed;
-    if (!speedBoostFrame) speedBoostFrame = window.requestAnimationFrame(animateSpeedBoost);
-
-    if (directionSpin?.playState !== 'running') {
-      const axis = Array.from({ length: 3 }, () => Math.random() * 2 - 1);
-      const magnitude = Math.hypot(...axis) || 1;
-      const normalizedAxis = axis.map((component) => (component / magnitude).toFixed(3)).join(' ');
-      const direction = Math.random() < 0.5 ? -1 : 1;
-      directionSpin = orbit.animate(
-        [
-          { rotate: `${normalizedAxis} 0deg` },
-          { rotate: `${normalizedAxis} ${direction * 1080}deg` },
-        ],
-        { duration: decelerateMs, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
+    random() {
+      let state = this.randomState >>> 0;
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      this.randomState = state >>> 0 || 1;
+      return this.randomState / 4294967296;
     }
-  });
+
+    randomVelocity(magnitude) {
+      const vertical = this.random() * 2 - 1;
+      const azimuth = this.random() * Math.PI * 2;
+      const horizontal = Math.sqrt(1 - vertical * vertical);
+      return {
+        x: Math.cos(azimuth) * horizontal * magnitude,
+        y: Math.sin(azimuth) * horizontal * magnitude,
+        z: vertical * magnitude,
+      };
+    }
+
+    startNextSegment(startAt, startVelocity = this.targetVelocity) {
+      this.segmentStartedAt = startAt;
+      this.segmentDurationMs = 1500 + this.random() * 3500;
+      this.startVelocity = { ...startVelocity };
+      this.targetVelocity = this.randomVelocity(this.baseSpeed * (0.35 + this.random() * 1.75));
+    }
+
+    velocityAt(time) {
+      const progress = clamp((time - this.segmentStartedAt) / this.segmentDurationMs, 0, 1);
+      const eased = smoothstep(progress);
+      return {
+        x: this.startVelocity.x + (this.targetVelocity.x - this.startVelocity.x) * eased,
+        y: this.startVelocity.y + (this.targetVelocity.y - this.startVelocity.y) * eased,
+        z: this.startVelocity.z + (this.targetVelocity.z - this.startVelocity.z) * eased,
+      };
+    }
+
+    boostMultiplierAt(time) {
+      const progress = clamp((time - this.boost.startedAt) / this.boost.durationMs, 0, 1);
+      return 1 + (this.boost.peakSpeed - 1) * (1 - progress) ** 2;
+    }
+
+    rotateBy(velocity, elapsedMs, multiplier = 1) {
+      const scaled = {
+        x: velocity.x * multiplier,
+        y: velocity.y * multiplier,
+        z: velocity.z * multiplier,
+      };
+      const magnitude = Math.hypot(scaled.x, scaled.y, scaled.z);
+      if (magnitude < 1e-8 || elapsedMs <= 0) return;
+      const angle = magnitude * elapsedMs / 1000 * Math.PI / 180;
+      const sinHalfAngle = Math.sin(angle / 2);
+      const delta = {
+        x: scaled.x / magnitude * sinHalfAngle,
+        y: scaled.y / magnitude * sinHalfAngle,
+        z: scaled.z / magnitude * sinHalfAngle,
+        w: Math.cos(angle / 2),
+      };
+      this.orientation = multiplyQuaternions(this.orientation, delta);
+    }
+
+    advanceTo(requestedNow) {
+      const now = Math.max(requestedNow, this.lastUpdatedAt);
+      let cursor = this.lastUpdatedAt;
+      while (cursor < now) {
+        const segmentEnd = this.segmentStartedAt + this.segmentDurationMs;
+        if (cursor >= segmentEnd) {
+          this.startNextSegment(segmentEnd, this.targetVelocity);
+          continue;
+        }
+
+        let end = Math.min(now, segmentEnd, (Math.floor(cursor / TIME_STEP_MS) + 1) * TIME_STEP_MS);
+        const boostEnd = this.boost ? this.boost.startedAt + this.boost.durationMs : 0;
+        if (this.boost && this.boost.startedAt > cursor) end = Math.min(end, this.boost.startedAt);
+        if (this.boost && this.boost.startedAt <= cursor && boostEnd > cursor) end = Math.min(end, boostEnd);
+        if (end <= cursor) end = Math.min(now, cursor + TIME_STEP_MS);
+
+        const midpoint = (cursor + end) / 2;
+        let multiplier = 1;
+        if (this.boost && midpoint >= this.boost.startedAt
+          && midpoint < this.boost.startedAt + this.boost.durationMs) {
+          multiplier = this.boostMultiplierAt(midpoint);
+        }
+        this.rotateBy(this.velocityAt(midpoint), end - cursor, multiplier);
+        cursor = end;
+
+        if (cursor >= segmentEnd) this.startNextSegment(segmentEnd, this.targetVelocity);
+        if (this.boost && cursor >= boostEnd) this.boost = null;
+      }
+
+      this.lastUpdatedAt = now;
+      this.render();
+    }
+
+    accelerate(now) {
+      this.advanceTo(now);
+      this.boost = {
+        startedAt: now,
+        durationMs: this.settings.boostMs,
+        peakSpeed: this.settings.peakSpeed,
+      };
+      const velocityNow = this.velocityAt(now);
+      this.startNextSegment(now, velocityNow);
+    }
+
+    render() {
+      const { x, y, z, w } = normalizeQuaternion(this.orientation);
+      const halfAngle = Math.acos(clamp(w, -1, 1));
+      const sinHalfAngle = Math.sin(halfAngle);
+      const axis = sinHalfAngle < 1e-7
+        ? { x: 0, y: 0, z: 1 }
+        : { x: x / sinHalfAngle, y: y / sinHalfAngle, z: z / sinHalfAngle };
+      const angleDegrees = halfAngle * 2 * 180 / Math.PI;
+      this.element.style.rotate = `${axis.x.toFixed(6)} ${axis.y.toFixed(6)} ${axis.z.toFixed(6)} ${angleDegrees.toFixed(4)}deg`;
+    }
+
+    serialize() {
+      return {
+        id: this.settings.id,
+        orientation: this.orientation,
+        segmentStartedAt: this.segmentStartedAt,
+        segmentDurationMs: this.segmentDurationMs,
+        startVelocity: this.startVelocity,
+        targetVelocity: this.targetVelocity,
+        randomState: this.randomState,
+        boost: this.boost,
+      };
+    }
+  }
+
+  class OrbitMotion {
+    constructor(root) {
+      this.root = root;
+      this.frame = 0;
+      this.savedState = this.readState();
+      const now = Date.now();
+      this.rings = RING_SETTINGS.map((settings) => {
+        const element = root.querySelector(settings.selector);
+        if (!element) return null;
+        const savedRing = this.savedState?.rings.find((ring) => ring.id === settings.id);
+        return new OrbitRing(settings, element, savedRing, this.savedState?.savedAt, now);
+      }).filter(Boolean);
+      if (!this.rings.length) return;
+
+      root.style.visibility = 'visible';
+      this.onFrame = this.onFrame.bind(this);
+      this.onPageHide = this.onPageHide.bind(this);
+      this.onVisibilityChange = this.onVisibilityChange.bind(this);
+      this.onPageShow = this.onPageShow.bind(this);
+      this.onClick = this.onClick.bind(this);
+      this.start();
+      window.addEventListener('pagehide', this.onPageHide);
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      window.addEventListener('pageshow', this.onPageShow);
+      document.addEventListener('click', this.onClick, true);
+    }
+
+    readState() {
+      try {
+        const state = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? 'null');
+        return state && Number.isFinite(state.savedAt) && Array.isArray(state.rings) ? state : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    update(now = Date.now()) {
+      this.rings.forEach((ring) => ring.advanceTo(now));
+    }
+
+    saveState() {
+      const savedAt = Date.now();
+      this.update(savedAt);
+      try {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+          savedAt,
+          rings: this.rings.map((ring) => ring.serialize()),
+        }));
+      } catch (_) {
+        // Motion continues even when browser storage is unavailable.
+      }
+    }
+
+    start() {
+      if (!this.frame && !document.hidden) this.frame = window.requestAnimationFrame(this.onFrame);
+    }
+
+    stop() {
+      if (this.frame) window.cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+
+    onFrame() {
+      this.frame = 0;
+      this.update();
+      this.start();
+    }
+
+    onPageHide() {
+      this.saveState();
+      this.stop();
+    }
+
+    onVisibilityChange() {
+      if (document.hidden) {
+        this.saveState();
+        this.stop();
+      } else {
+        this.update();
+        this.start();
+      }
+    }
+
+    onPageShow(event) {
+      if (!event.persisted) return;
+      this.update();
+      this.start();
+    }
+
+    onClick(event) {
+      if (event.button !== 0 || !(event.target instanceof Element)) return;
+      const controlSelector = 'a, button, input, textarea, select, label, summary, dialog, form, [role="button"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="checkbox"], [role="switch"], [contenteditable="true"], [data-no-orbit-boost]';
+      if (event.target.closest(controlSelector)) return;
+      const now = Date.now();
+      this.rings.forEach((ring) => ring.accelerate(now));
+      this.start();
+    }
+  }
+
+  new OrbitMotion(orbitBody);
 })();

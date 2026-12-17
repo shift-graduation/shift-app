@@ -78,6 +78,113 @@
   font-weight: 700;
 }
 
+.account-section select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.theme-switch {
+  position: relative;
+  display: grid;
+  width: min(100%, 260px);
+  height: 48px;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  overflow: hidden;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform 160ms ease, border-color 200ms ease, background-color 200ms ease;
+}
+
+.theme-switch:hover {
+  background: var(--surface-subtle);
+}
+
+.theme-switch:active {
+  transform: scale(0.985);
+}
+
+.theme-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.theme-switch__thumb {
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  background: #202428;
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+.theme-switch[data-mode="dark"] .theme-switch__thumb {
+  transform: translateX(100%);
+}
+
+.theme-switch__label {
+  z-index: 1;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: color 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-switch[data-mode="light"] .theme-switch__label--light,
+.theme-switch[data-mode="dark"] .theme-switch__label--dark {
+  color: #fff;
+}
+
+.theme-switch[data-mode="light"] .theme-switch__label--dark,
+.theme-switch[data-mode="dark"] .theme-switch__label--light {
+  color: var(--ink-soft);
+}
+
+.theme-switch.is-pressed::after {
+  position: absolute;
+  z-index: 2;
+  top: var(--ripple-y, 50%);
+  left: var(--ripple-x, 50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 42%);
+  content: "";
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  animation: theme-switch-ripple 540ms ease-out forwards;
+}
+
+@keyframes theme-switch-ripple {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch,
+  .theme-switch__thumb,
+  .theme-switch__label {
+    transition-duration: 0.01ms;
+  }
+
+  .theme-switch.is-pressed::after {
+    animation-duration: 0.01ms;
+  }
+}
+
 .notice-success {
   border-color: #bdd8ca;
   background: #eff8f1;

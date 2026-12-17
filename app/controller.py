@@ -41,6 +41,7 @@ class ShiftController:
 
     def register_routes(self):
         self.app.before_request(self.require_login)
+        self.app.after_request(self.persist_theme_cookie)
         self.app.teardown_appcontext(self.database.close_request_connection)
         self.app.errorhandler(413)(self.upload_too_large)
         self.app.add_url_rule("/login", "login", self.login, methods=["GET", "POST"])
@@ -51,6 +52,20 @@ class ShiftController:
         self.app.add_url_rule("/history", "history_page", self.history_page, methods=["GET"])
         self.app.add_url_rule("/history/delete", "delete_history", self.delete_history, methods=["POST"])
         self.app.add_url_rule("/convert", "convert", self.convert, methods=["POST"])
+
+    @staticmethod
+    def persist_theme_cookie(response):
+        theme = session.get("theme")
+        if theme in {"light", "dark"}:
+            response.set_cookie(
+                "shift_theme",
+                theme,
+                max_age=60 * 60 * 24 * 365,
+                httponly=True,
+                samesite="Lax",
+                path="/",
+            )
+        return response
 
     @staticmethod
     def require_login():
@@ -82,6 +97,7 @@ class ShiftController:
                 session.clear()
                 session["user_id"] = account["id"]
                 session["username"] = account["username"]
+                session["theme"] = account.get("theme") if account.get("theme") in {"light", "dark"} else "light"
                 return redirect(url_for("index"))
             flash("ユーザー名またはパスワードが違います。", "error")
         return render_template(
@@ -106,6 +122,7 @@ class ShiftController:
                     session.clear()
                     session["user_id"] = user_id
                     session["username"] = username
+                    session["theme"] = "light"
                     return redirect(url_for("index"))
                 except pymysql.IntegrityError:
                     self.database.rollback_request_connection()
@@ -120,12 +137,15 @@ class ShiftController:
         if request.method == "POST":
             user_id = session["user_id"]
             username = request.form.get("username", "").strip()
+            theme = request.form.get("theme", "light")
             current_password = request.form.get("current_password", "")
             new_password = request.form.get("new_password", "")
             confirm_password = request.form.get("confirm_password", "")
             password_requested = any((current_password, new_password, confirm_password))
 
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            if theme not in {"light", "dark"}:
+                flash("テーマを選択してください。", "error")
+            elif not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
                 flash("ユーザー名は半角英数字と . _ - を使い、3～32文字で入力してください。", "error")
             elif password_requested and not all((current_password, new_password, confirm_password)):
                 flash("パスワードを変更する場合は、現在のパスワードと新しいパスワードをすべて入力してください。", "error")
@@ -133,8 +153,8 @@ class ShiftController:
                 flash("新しいパスワードは8文字以上にしてください。", "error")
             elif password_requested and new_password != confirm_password:
                 flash("新しいパスワードと確認用パスワードが一致しません。", "error")
-            elif not password_requested and username == session.get("username"):
-                flash("保存する変更がありません。", "error")
+            elif not password_requested and username == session.get("username") and theme == session.get("theme", "light"):
+                return redirect(url_for("index"))
             else:
                 try:
                     if password_requested:
@@ -147,9 +167,11 @@ class ShiftController:
                         user_id,
                         username,
                         password=new_password if password_requested else None,
+                        theme=theme,
                     )
                     session["username"] = username
-                    flash("変更を保存しました。", "success")
+                    session["theme"] = theme
+                    return redirect(url_for("index"))
                 except pymysql.IntegrityError:
                     self.database.rollback_request_connection()
                     flash("そのユーザー名はすでに使われています。", "error")
@@ -200,8 +222,7 @@ class ShiftController:
             return redirect(url_for("history_page"))
 
         try:
-            deleted_count = self.history.delete_for_user(session["user_id"], history_ids)
-            flash(f"{deleted_count}件の履歴を削除しました。", "success")
+            self.history.delete_for_user(session["user_id"], history_ids)
         except pymysql.MySQLError:
             self.app.logger.exception("Could not delete conversion history")
             self.database.rollback_request_connection()

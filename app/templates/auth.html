@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if page == 'register' %}アカウント作成{% else %}ログイン{% endif %} | SHIFT</title>
-  <script src="{{ url_for('static', filename='js/orbit-motion.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261217-5') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-4') }}">
 </head>
-<body>
+{% set auth_theme = session.get('theme') or request.cookies.get('shift_theme', 'light') %}
+<body data-theme="{{ auth_theme if auth_theme in ['light', 'dark'] else 'light' }}">
   <div class="word-orbit" aria-hidden="true">
     <div class="word-orbit__body">
-      <div class="word-orbit__track"></div>
-      <div class="word-orbit__track word-orbit__track--cross"></div>
-      <div class="word-orbit__track word-orbit__track--inner"></div>
+      <div class="word-orbit__ring" data-orbit-ring="outer"><div class="word-orbit__track"></div></div>
+      <div class="word-orbit__ring" data-orbit-ring="cross"><div class="word-orbit__track word-orbit__track--cross"></div></div>
+      <div class="word-orbit__ring" data-orbit-ring="inner"><div class="word-orbit__track word-orbit__track--inner"></div></div>
     </div>
   </div>
   <header class="site-header">

@@ -53,9 +53,13 @@
       position: absolute;
       inset: 0;
       transform-style: preserve-3d;
-      animation: word-orbit-turn 34s linear infinite;
-      animation-play-state: paused;
       visibility: hidden;
+    }
+
+    .word-orbit__ring {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
       will-change: transform;
     }
 
@@ -83,11 +87,6 @@
       border-top-color: rgba(36, 40, 45, 0.5);
       border-bottom-color: rgba(36, 40, 45, 0.2);
       transform: rotateY(-48deg);
-    }
-
-    @keyframes word-orbit-turn {
-      from { transform: rotateX(66deg) rotateY(-18deg) rotateZ(0deg); }
-      to { transform: rotateX(66deg) rotateY(342deg) rotateZ(360deg); }
     }
 
     .site-header {

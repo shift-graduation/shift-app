@@ -51,9 +51,15 @@ class DatabaseService:
                     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                     username VARCHAR(32) NOT NULL UNIQUE,
                     password_hash VARCHAR(255) NOT NULL,
+                    theme VARCHAR(16) NOT NULL DEFAULT 'light',
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"""
             )
+            cursor.execute("SHOW COLUMNS FROM app_users LIKE 'theme'")
+            if cursor.fetchone() is None:
+                cursor.execute(
+                    "ALTER TABLE app_users ADD COLUMN theme VARCHAR(16) NOT NULL DEFAULT 'light' AFTER password_hash"
+                )
             cursor.execute(
                 """CREATE TABLE IF NOT EXISTS conversion_history (
                     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -108,7 +114,7 @@ class AccountRepository:
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username, password_hash FROM app_users WHERE username = %s",
+                "SELECT id, username, password_hash, theme FROM app_users WHERE username = %s",
                 (username,),
             )
             return cursor.fetchone()
@@ -117,7 +123,7 @@ class AccountRepository:
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username, password_hash FROM app_users WHERE id = %s",
+                "SELECT id, username, password_hash, theme FROM app_users WHERE id = %s",
                 (user_id,),
             )
             return cursor.fetchone()
@@ -151,13 +157,16 @@ class AccountRepository:
             )
         connection.commit()
 
-    def update_account(self, user_id, username, password=None):
+    def update_account(self, user_id, username, password=None, theme=None):
         connection = self.database.ensure_schema()
         assignments = ["username = %s"]
         values = [username]
         if password is not None:
             assignments.append("password_hash = %s")
             values.append(generate_password_hash(password))
+        if theme is not None:
+            assignments.append("theme = %s")
+            values.append(theme)
         values.append(user_id)
         with connection.cursor() as cursor:
             cursor.execute(

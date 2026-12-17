@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="文章の意味を保ちながら、目的に合った言葉遣いへ変換します。">
   <title>SHIFT | 言葉遣い変換</title>
-  <script src="{{ url_for('static', filename='js/orbit-motion.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261217-5') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-4') }}">
 </head>
-<body>
+<body data-theme="{{ session.get('theme', 'light') }}">
   <div class="letter-rain" id="letter-rain" aria-hidden="true"></div>
   <div class="word-orbit" id="word-orbit" aria-hidden="true">
     <div class="word-orbit__body">
-      <div class="word-orbit__track"></div>
-      <div class="word-orbit__track word-orbit__track--cross"></div>
-      <div class="word-orbit__track word-orbit__track--inner"></div>
+      <div class="word-orbit__ring" data-orbit-ring="outer"><div class="word-orbit__track"></div></div>
+      <div class="word-orbit__ring" data-orbit-ring="cross"><div class="word-orbit__track word-orbit__track--cross"></div></div>
+      <div class="word-orbit__ring" data-orbit-ring="inner"><div class="word-orbit__track word-orbit__track--inner"></div></div>
     </div>
   </div>
 
