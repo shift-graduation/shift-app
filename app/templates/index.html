@@ -155,11 +155,16 @@
 
   <dialog class="conversion-dialog" id="conversion-dialog" aria-labelledby="conversion-dialog-title" aria-describedby="conversion-dialog-description">
     <div class="conversion-dialog-content" role="status" aria-live="polite">
-        <div class="progress-heading">
-          <span class="progress-spinner" aria-hidden="true"></span>
+      <div class="progress-heading">
+        <span class="progress-spinner" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <div class="progress-copy">
           <span id="conversion-dialog-title">AIが文章を変換しています</span>
+          <p class="progress-note" id="conversion-dialog-description">変換が終わるまで、この画面を開いたままお待ちください。</p>
         </div>
-        <p class="progress-note" id="conversion-dialog-description">変換が終わるまで、この画面を開いたままお待ちください。</p>
+      </div>
     </div>
   </dialog>
 
