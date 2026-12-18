@@ -196,6 +196,114 @@
       line-height: 1.5;
     }
 
+    .register-avatar-field {
+      margin-bottom: 18px;
+    }
+
+    .register-avatar-heading {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .register-avatar-control {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .register-avatar-preview {
+      display: grid;
+      width: 72px;
+      height: 72px;
+      flex: 0 0 72px;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--surface-subtle);
+      color: var(--ink-soft);
+    }
+
+    .register-avatar-preview svg {
+      width: 30px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .register-avatar-preview img {
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      object-fit: cover;
+    }
+
+    .register-avatar-actions {
+      position: relative;
+      display: grid;
+      justify-items: start;
+      gap: 2px;
+    }
+
+    .register-avatar-file {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      padding: 0;
+      border: 0;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .register-avatar-button {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 8px 14px;
+      border: 1px solid var(--ink);
+      border-radius: 0;
+      background: var(--ink);
+      color: var(--bg);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .register-avatar-button:hover {
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .register-avatar-actions:focus-within .register-avatar-button {
+      outline: 2px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    .register-avatar-clear {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 0.76rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .register-avatar-clear[hidden] {
+      display: none;
+    }
+
     .submit-btn {
       width: 100%;
       margin-top: 6px;
@@ -214,6 +322,51 @@
     .submit-btn:hover {
       background: #ffffff;
       color: #202428;
+    }
+
+    .guest-login-divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 20px 0 14px;
+      color: var(--ink-soft);
+      font-size: 0.8rem;
+    }
+
+    .guest-login-divider::before,
+    .guest-login-divider::after {
+      height: 1px;
+      flex: 1;
+      background: var(--line);
+      content: "";
+    }
+
+    .guest-login-form {
+      text-align: center;
+    }
+
+    .guest-login-btn {
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid var(--line-strong);
+      border-radius: 2px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .guest-login-btn:hover {
+      border-color: #202428;
+      background: #202428;
+      color: #fff;
+    }
+
+    .guest-login-form .hint {
+      margin-top: 8px;
     }
 
     .switch-link {

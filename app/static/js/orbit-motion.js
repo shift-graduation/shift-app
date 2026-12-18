@@ -2,14 +2,15 @@
   const orbitBody = document.querySelector('.word-orbit__body');
   if (!orbitBody) return;
 
-  const STORAGE_KEY = 'shift-orbit-motion-state-v5';
-  const TIME_STEP_MS = 16;
+  const STORAGE_KEY = 'shift-orbit-motion-state-v6';
+  const TIME_STEP_MS = 8;
   const RING_SETTINGS = [
     { id: 'outer', selector: '[data-orbit-ring="outer"]', durationMs: 34000, boostMs: 3000, peakSpeed: 68, baseTransform: 'rotateX(66deg) rotateY(-18deg)' },
     { id: 'cross', selector: '[data-orbit-ring="cross"]', durationMs: 46000, boostMs: 3700, peakSpeed: 54, baseTransform: 'rotateX(24deg) rotateY(62deg)' },
     { id: 'inner', selector: '[data-orbit-ring="inner"]', durationMs: 27000, boostMs: 3300, peakSpeed: 62, baseTransform: 'rotateX(-48deg) rotateY(22deg)' },
   ];
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const absoluteNow = () => window.performance.timeOrigin + window.performance.now();
   const smoothstep = (value) => value * value * (3 - 2 * value);
   const normalizeQuaternion = ({ x, y, z, w }) => {
     const length = Math.hypot(x, y, z, w) || 1;
@@ -44,19 +45,7 @@
       element.style.transformOrigin = '50% 50%';
       element.style.willChange = 'transform, rotate';
 
-      if (this.canRestore(savedState)) {
-        this.orientation = normalizeQuaternion(savedState.orientation);
-        this.lastUpdatedAt = savedAt;
-        this.segmentStartedAt = savedState.segmentStartedAt;
-        this.segmentDurationMs = savedState.segmentDurationMs;
-        this.startVelocity = { ...savedState.startVelocity };
-        this.targetVelocity = { ...savedState.targetVelocity };
-        this.randomState = savedState.randomState >>> 0 || 1;
-        this.boost = savedState.boost && Number.isFinite(savedState.boost.startedAt)
-          ? savedState.boost
-          : null;
-        this.advanceTo(now);
-      } else {
+      if (!this.restore(savedState, savedAt, now)) {
         this.startVelocity = this.randomVelocity(this.baseSpeed * (0.5 + this.random() * 0.5));
         this.targetVelocity = { ...this.startVelocity };
         this.startNextSegment(now, this.startVelocity);
@@ -81,7 +70,24 @@
         && Number.isFinite(state.segmentDurationMs) && state.segmentDurationMs > 0
         && vectorIsValid(state.startVelocity)
         && vectorIsValid(state.targetVelocity)
-        && Number.isFinite(state.randomState);
+        && Number.isFinite(state.randomState)
+        && (!state.boost || (Number.isFinite(state.boost.startedAt)
+          && Number.isFinite(state.boost.durationMs) && state.boost.durationMs > 0
+          && Number.isFinite(state.boost.peakSpeed) && state.boost.peakSpeed >= 1));
+    }
+
+    restore(state, savedAt, now) {
+      if (!this.canRestore(state) || !Number.isFinite(savedAt)) return false;
+      this.orientation = normalizeQuaternion(state.orientation);
+      this.lastUpdatedAt = savedAt;
+      this.segmentStartedAt = state.segmentStartedAt;
+      this.segmentDurationMs = state.segmentDurationMs;
+      this.startVelocity = { ...state.startVelocity };
+      this.targetVelocity = { ...state.targetVelocity };
+      this.randomState = state.randomState >>> 0 || 1;
+      this.boost = state.boost ? { ...state.boost } : null;
+      this.advanceTo(Math.max(now, savedAt));
+      return true;
     }
 
     random() {
@@ -106,9 +112,9 @@
 
     startNextSegment(startAt, startVelocity = this.targetVelocity) {
       this.segmentStartedAt = startAt;
-      this.segmentDurationMs = 1500 + this.random() * 3500;
+      this.segmentDurationMs = 700 + this.random() * 2600;
       this.startVelocity = { ...startVelocity };
-      this.targetVelocity = this.randomVelocity(this.baseSpeed * (0.35 + this.random() * 1.75));
+      this.targetVelocity = this.randomVelocity(this.baseSpeed * (0.15 + this.random() * 2.45));
     }
 
     velocityAt(time) {
@@ -219,7 +225,7 @@
       this.root = root;
       this.frame = 0;
       this.savedState = this.readState();
-      const now = Date.now();
+      const now = absoluteNow();
       this.rings = RING_SETTINGS.map((settings) => {
         const element = root.querySelector(settings.selector);
         if (!element) return null;
@@ -250,12 +256,12 @@
       }
     }
 
-    update(now = Date.now()) {
+    update(now = absoluteNow()) {
       this.rings.forEach((ring) => ring.advanceTo(now));
     }
 
     saveState() {
-      const savedAt = Date.now();
+      const savedAt = absoluteNow();
       this.update(savedAt);
       try {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -276,9 +282,9 @@
       this.frame = 0;
     }
 
-    onFrame() {
+    onFrame(frameTime) {
       this.frame = 0;
-      this.update();
+      this.update(window.performance.timeOrigin + frameTime);
       this.start();
     }
 
@@ -299,7 +305,16 @@
 
     onPageShow(event) {
       if (!event.persisted) return;
-      this.update();
+      const now = absoluteNow();
+      const latestState = this.readState();
+      if (latestState && latestState.savedAt <= now) {
+        for (const ring of this.rings) {
+          const savedRing = latestState.rings.find((item) => item.id === ring.settings.id);
+          ring.restore(savedRing, latestState.savedAt, now);
+        }
+      } else {
+        this.update(now);
+      }
       this.start();
     }
 
@@ -307,7 +322,7 @@
       if (event.button !== 0 || !(event.target instanceof Element)) return;
       const controlSelector = 'a, button, input, textarea, select, label, summary, dialog, form, [role="button"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="tab"], [role="checkbox"], [role="switch"], [contenteditable="true"], [data-no-orbit-boost]';
       if (event.target.closest(controlSelector)) return;
-      const now = Date.now();
+      const now = absoluteNow();
       this.rings.forEach((ring) => ring.accelerate(now));
       this.start();
     }

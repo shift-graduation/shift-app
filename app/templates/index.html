@@ -2,23 +2,18 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="文章の意味を保ちながら、目的に合った言葉遣いへ変換します。">
   <title>SHIFT | 言葉遣い変換</title>
-  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261217-5') }}" defer></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-4') }}">
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261218-6') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='guest-menu-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dropdown.css', v='dropdown-right-3') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css', v='ux-7') }}">
 </head>
 <body data-theme="{{ session.get('theme', 'light') }}">
   <div class="letter-rain" id="letter-rain" aria-hidden="true"></div>
-  <div class="word-orbit" id="word-orbit" aria-hidden="true">
-    <div class="word-orbit__body">
-      <div class="word-orbit__ring" data-orbit-ring="outer"><div class="word-orbit__track"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="cross"><div class="word-orbit__track word-orbit__track--cross"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="inner"><div class="word-orbit__track word-orbit__track--inner"></div></div>
-    </div>
-  </div>
+  {% include '_orbit_background.html' %}
 
   <header class="site-header">
     <div class="container topbar">
@@ -26,15 +21,43 @@
         <a class="brand" href="{{ url_for('index') }}">SHIFT</a>
       </div>
       <div class="account-actions">
-        <a class="nav-link-btn" href="{{ url_for('history_page') }}" aria-label="変換履歴を開く">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.2 2"></path></svg>
-          <span>履歴</span>
-        </a>
-        <a class="user-chip user-chip-link" href="{{ url_for('account_settings') }}" aria-label="アカウント設定を開く" title="アカウント設定">{{ session.get('username') }} さん</a>
-        <form action="{{ url_for('logout') }}" method="post">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="secondary" type="submit">ログアウト</button>
-        </form>
+        {% if not session.get('guest') %}
+          <a class="nav-link-btn" href="{{ url_for('history_page') }}" aria-label="変換履歴を開く">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3.2 2"></path></svg>
+            <span>履歴</span>
+          </a>
+        {% endif %}
+        {% if session.get('guest') %}
+          <div class="guest-menu" data-guest-menu>
+            <button class="guest-menu-trigger" type="button" aria-expanded="false" aria-controls="guest-menu-panel" aria-label="ゲストメニューを開く" data-no-orbit-boost>
+              <span class="guest-menu-trigger__label">MENU</span>
+              <svg class="guest-menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path class="guest-menu-icon__line guest-menu-icon__line--top" d="M4 7h16"></path>
+                <path class="guest-menu-icon__line guest-menu-icon__line--middle" d="M4 12h16"></path>
+                <path class="guest-menu-icon__line guest-menu-icon__line--bottom" d="M4 17h16"></path>
+              </svg>
+            </button>
+            <nav class="guest-menu-panel" id="guest-menu-panel" aria-label="ゲストメニュー" aria-hidden="true" inert>
+              <p class="guest-menu-heading">ゲストメニュー</p>
+              <a class="guest-menu-item" href="{{ url_for('account_settings') }}"><strong>ゲスト設定</strong><span class="guest-menu-item__arrow" aria-hidden="true">›</span></a>
+              <a class="guest-menu-item" href="{{ url_for('register') }}"><strong>アカウント作成</strong><span class="guest-menu-item__arrow" aria-hidden="true">›</span></a>
+              <a class="guest-menu-item" href="{{ url_for('login') }}"><strong>ログイン</strong><span class="guest-menu-item__arrow" aria-hidden="true">›</span></a>
+              <form class="guest-menu-logout" action="{{ url_for('logout') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="guest-menu-item guest-menu-item--logout" type="submit"><strong>ログアウト</strong><span class="guest-menu-item__arrow" aria-hidden="true">↗</span></button>
+              </form>
+            </nav>
+          </div>
+        {% else %}
+          <a class="profile-avatar-link" href="{{ url_for('account_settings') }}" aria-label="アカウント設定を開く" title="アカウント設定" style="--avatar-bg: {{ session.get('avatar_color', '#3478c7') }}">
+            {% if session.get('has_avatar') %}<img src="{{ url_for('account_avatar') }}" alt="">
+            {% else %}<span aria-hidden="true">{{ session.get('username', '?')[:1]|upper }}</span>{% endif %}
+          </a>
+          <form action="{{ url_for('logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="secondary" type="submit">ログアウト</button>
+          </form>
+        {% endif %}
       </div>
     </div>
   </header>
@@ -66,7 +89,6 @@
                 id="original_text"
                 name="original_text"
                 maxlength="300"
-                placeholder="例：明日の会議、時間を変更してもらえる？"
               >{{ original_text }}</textarea>
               <div class="attachment-card" id="attachment-card" role="status" aria-live="polite" hidden>
                 <span class="attachment-icon" id="attachment-icon" aria-hidden="true">FILE</span>
@@ -126,8 +148,8 @@
               </div>
             </div>
             <div class="custom-instruction">
-              <label for="custom-instruction">入力</label>
-              <input class="custom-instruction-input" type="text" id="custom-instruction" name="custom_instruction" maxlength="200" value="{{ custom_instruction|default('') }}" aria-label="トーンや相手・目的の追加指定" placeholder="例：やわらかく、初めて連絡する先生向けに">
+              <label for="custom-instruction">追加指定（任意）</label>
+              <input class="custom-instruction-input" type="text" id="custom-instruction" name="custom_instruction" maxlength="200" value="{{ custom_instruction|default('') }}" placeholder="例：やわらかく、初めて連絡する先生向けに">
             </div>
           </div>
         </div>
@@ -169,8 +191,38 @@
     </div>
   </dialog>
 
-  <script src="{{ url_for('static', filename='js/choice-picker.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/choice-picker.js', v='choice-picker-4') }}"></script>
   <script>
+    const guestMenu = document.querySelector('[data-guest-menu]');
+    if (guestMenu) {
+      const trigger = guestMenu.querySelector('.guest-menu-trigger');
+      const panel = guestMenu.querySelector('.guest-menu-panel');
+      const setMenuOpen = (open, returnFocus = false) => {
+        if (open) document.dispatchEvent(new Event('guest-menu:open'));
+        guestMenu.classList.toggle('is-open', open);
+        trigger.setAttribute('aria-expanded', String(open));
+        trigger.setAttribute('aria-label', open ? 'ゲストメニューを閉じる' : 'ゲストメニューを開く');
+        panel.setAttribute('aria-hidden', String(!open));
+        panel.inert = !open;
+        if (returnFocus) trigger.focus();
+      };
+      document.addEventListener('choice-picker:open', () => setMenuOpen(false));
+      trigger.addEventListener('click', () => setMenuOpen(trigger.getAttribute('aria-expanded') !== 'true'));
+      panel.addEventListener('focusout', () => {
+        window.requestAnimationFrame(() => {
+          if (!guestMenu.contains(document.activeElement)) setMenuOpen(false);
+        });
+      });
+      document.addEventListener('click', (event) => {
+        if (!guestMenu.contains(event.target)) setMenuOpen(false);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && trigger.getAttribute('aria-expanded') === 'true') {
+          setMenuOpen(false, true);
+        }
+      });
+    }
+
     const letterRain = document.querySelector('#letter-rain');
     if (letterRain) {
       const glyphs = 'あいうえおかきくけこさしすせそたちつてとなにぬねのまみむめもやゆよらりるれろわをんSHIFTshift';

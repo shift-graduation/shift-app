@@ -1,4 +1,6 @@
-document.querySelectorAll('[data-choice-picker]').forEach((frame) => {
+const choicePickerFrames = Array.from(document.querySelectorAll('[data-choice-picker]'));
+
+choicePickerFrames.forEach((frame) => {
       const trigger = frame.querySelector('.tone-select-trigger');
       const valueInput = frame.querySelector('input[type="hidden"]');
       const selectedLabel = frame.querySelector('[data-choice-label]');
@@ -6,15 +8,29 @@ document.querySelectorAll('[data-choice-picker]').forEach((frame) => {
       let clickPinnedOpen = false;
 
       const setMenuOpen = (isOpen, focusSelected = false) => {
-        const spaceOnRight = window.innerWidth - trigger.getBoundingClientRect().right;
+        const isHistoryPicker = document.body.classList.contains('history-page');
+        const availableOnRight = window.innerWidth - trigger.getBoundingClientRect().right;
         const menuWidth = Math.min(280, window.innerWidth - 32);
-        frame.classList.toggle('opens-left', spaceOnRight < menuWidth + 12);
+        frame.classList.toggle('opens-left', isOpen && !isHistoryPicker && availableOnRight < menuWidth + 12);
+        if (isOpen) {
+          choicePickerFrames.forEach((otherFrame) => {
+            if (otherFrame !== frame && otherFrame.classList.contains('is-open')) {
+              otherFrame.dispatchEvent(new Event('choice-picker:close'));
+            }
+          });
+          document.dispatchEvent(new Event('choice-picker:open'));
+        }
         frame.classList.toggle('is-open', isOpen);
         trigger.setAttribute('aria-expanded', String(isOpen));
         if (isOpen && focusSelected) {
           (options.find((option) => option.dataset.value === valueInput.value) ?? options[0])?.focus();
         }
       };
+
+      frame.addEventListener('choice-picker:close', () => {
+        clickPinnedOpen = false;
+        setMenuOpen(false);
+      });
 
       frame.addEventListener('mouseenter', () => setMenuOpen(true));
       frame.addEventListener('mouseleave', () => {
@@ -87,3 +103,11 @@ document.querySelectorAll('[data-choice-picker]').forEach((frame) => {
         }
       });
     });
+
+document.addEventListener('guest-menu:open', () => {
+  choicePickerFrames.forEach((frame) => {
+    if (frame.classList.contains('is-open')) {
+      frame.dispatchEvent(new Event('choice-picker:close'));
+    }
+  });
+});

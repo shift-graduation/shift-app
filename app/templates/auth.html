@@ -2,21 +2,16 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% if page == 'register' %}アカウント作成{% else %}ログイン{% endif %} | SHIFT</title>
-  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261217-5') }}" defer></script>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-4') }}">
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261218-6') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css', v='register-avatar-1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css', v='ux-7') }}">
 </head>
 {% set auth_theme = session.get('theme') or request.cookies.get('shift_theme', 'light') %}
 <body data-theme="{{ auth_theme if auth_theme in ['light', 'dark'] else 'light' }}">
-  <div class="word-orbit" aria-hidden="true">
-    <div class="word-orbit__body">
-      <div class="word-orbit__ring" data-orbit-ring="outer"><div class="word-orbit__track"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="cross"><div class="word-orbit__track word-orbit__track--cross"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="inner"><div class="word-orbit__track word-orbit__track--inner"></div></div>
-    </div>
-  </div>
+  {% include '_orbit_background.html' %}
   <header class="site-header">
     <div class="container topbar">
       <span class="brand">SHIFT</span>
@@ -33,7 +28,7 @@
           {% endfor %}
         {% endwith %}
 
-        <form action="{{ url_for(page) }}" method="post" data-clear-login-fields="{{ 'true' if page == 'login' and clear_login_fields|default(false) else 'false' }}">
+        <form action="{{ url_for(page) }}" method="post"{% if page == 'register' %} enctype="multipart/form-data"{% endif %} data-clear-login-fields="{{ 'true' if page == 'login' and clear_login_fields|default(false) else 'false' }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="field">
             <label for="username">ユーザー名</label>
@@ -49,18 +44,89 @@
               <p class="hint">8文字以上にしてください。</p>
             {% endif %}
           </div>
+          {% if page == 'register' %}
+            <div class="register-avatar-field">
+              <span class="register-avatar-heading">プロフィール画像（任意）</span>
+              <div class="register-avatar-control">
+                <div class="register-avatar-preview" id="register-avatar-preview" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="3.4"></circle><path d="M5 21a7 7 0 0 1 14 0"></path></svg>
+                </div>
+                <div class="register-avatar-actions">
+                  <label class="register-avatar-button" for="register-avatar-file" aria-describedby="register-avatar-hint">画像を選択</label>
+                  <input class="register-avatar-file" id="register-avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp">
+                  <button class="register-avatar-clear" id="register-avatar-clear" type="button" hidden>選択を解除</button>
+                  <p class="hint" id="register-avatar-hint" aria-live="polite">PNG・JPEG・WebP（4MBまで）</p>
+                </div>
+              </div>
+            </div>
+          {% endif %}
           <button class="submit-btn" type="submit">{% if page == 'register' %}アカウントを作成{% else %}ログイン{% endif %}</button>
         </form>
 
         {% if page == 'register' %}
-          <p class="switch-link">すでにアカウントをお持ちですか？ <a href="{{ url_for('login') }}">ログイン</a></p>
+          <p class="switch-link"><a href="{{ url_for('login') }}">アカウントをお持ちの方はこちらからログイン</a></p>
         {% else %}
-          <p class="switch-link">初めてご利用ですか？ <a href="{{ url_for('register') }}">アカウントを作成</a></p>
+          <p class="switch-link"><a href="{{ url_for('register') }}">アカウントを作成</a></p>
+          <div class="guest-login-divider"><span>または</span></div>
+          <form action="{{ url_for('guest_login') }}" method="post" class="guest-login-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="guest-login-btn" type="submit">ゲストとして利用する</button>
+            <p class="hint">ゲスト利用では変換履歴は保存されません。</p>
+          </form>
         {% endif %}
       </section>
     </div>
   </main>
   <script>
+    const registerAvatarInput = document.querySelector('#register-avatar-file');
+    if (registerAvatarInput) {
+      const preview = document.querySelector('#register-avatar-preview');
+      const hint = document.querySelector('#register-avatar-hint');
+      const clearButton = document.querySelector('#register-avatar-clear');
+      const emptyPreview = preview.cloneNode(true);
+      const initialHint = hint.textContent;
+      let previewUrl = null;
+
+      const clearAvatar = () => {
+        registerAvatarInput.value = '';
+        preview.replaceChildren(...Array.from(emptyPreview.childNodes, (node) => node.cloneNode(true)));
+        hint.textContent = initialHint;
+        hint.removeAttribute('role');
+        clearButton.hidden = true;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      };
+
+      registerAvatarInput.addEventListener('change', () => {
+        const file = registerAvatarInput.files?.[0];
+        if (!file) return;
+        if (file.size > 4 * 1024 * 1024) {
+          clearAvatar();
+          hint.textContent = 'プロフィール画像は4MB以内にしてください。';
+          hint.setAttribute('role', 'alert');
+          return;
+        }
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          clearAvatar();
+          hint.textContent = 'PNG、JPEG、WebP形式の画像を選択してください。';
+          hint.setAttribute('role', 'alert');
+          return;
+        }
+
+        const image = document.createElement('img');
+        image.alt = '';
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        image.src = previewUrl;
+        preview.replaceChildren(image);
+        hint.textContent = file.name;
+        hint.removeAttribute('role');
+        clearButton.hidden = false;
+      });
+
+      clearButton.addEventListener('click', clearAvatar);
+    }
+
     const loginFormToClear = document.querySelector('form[data-clear-login-fields="true"]');
     if (loginFormToClear) {
       const clearLoginFields = () => {

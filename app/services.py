@@ -1,6 +1,7 @@
 """Application services for database access, uploads, and Gemini conversion."""
 
 import os
+import secrets
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -11,6 +12,13 @@ from google import genai
 from pymysql.cursors import DictCursor
 from werkzeug.security import generate_password_hash
 from werkzeug.utils import secure_filename
+
+
+AVATAR_COLORS = (
+    "#9d174d", "#c2410c", "#a16207", "#4d7c0f", "#047857", "#0f766e",
+    "#0e7490", "#0369a1", "#1d4ed8", "#4338ca", "#6d28d9", "#7e22ce",
+    "#a21caf", "#be185d", "#b91c1c", "#166534", "#155e75", "#5b21b6",
+)
 
 
 class DatabaseService:
@@ -52,6 +60,8 @@ class DatabaseService:
                     username VARCHAR(32) NOT NULL UNIQUE,
                     password_hash VARCHAR(255) NOT NULL,
                     theme VARCHAR(16) NOT NULL DEFAULT 'light',
+                    avatar_data MEDIUMBLOB NULL,
+                    avatar_mime VARCHAR(32) NULL,
                     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"""
             )
@@ -59,6 +69,21 @@ class DatabaseService:
             if cursor.fetchone() is None:
                 cursor.execute(
                     "ALTER TABLE app_users ADD COLUMN theme VARCHAR(16) NOT NULL DEFAULT 'light' AFTER password_hash"
+                )
+            cursor.execute("SHOW COLUMNS FROM app_users LIKE 'avatar_data'")
+            if cursor.fetchone() is None:
+                cursor.execute("ALTER TABLE app_users ADD COLUMN avatar_data MEDIUMBLOB NULL AFTER theme")
+            cursor.execute("SHOW COLUMNS FROM app_users LIKE 'avatar_mime'")
+            if cursor.fetchone() is None:
+                cursor.execute("ALTER TABLE app_users ADD COLUMN avatar_mime VARCHAR(32) NULL AFTER avatar_data")
+            cursor.execute("SHOW COLUMNS FROM app_users LIKE 'avatar_color'")
+            if cursor.fetchone() is None:
+                cursor.execute("ALTER TABLE app_users ADD COLUMN avatar_color VARCHAR(7) NULL AFTER avatar_mime")
+            cursor.execute("SELECT id FROM app_users WHERE avatar_color IS NULL")
+            for account in cursor.fetchall():
+                cursor.execute(
+                    "UPDATE app_users SET avatar_color = %s WHERE id = %s",
+                    (secrets.choice(AVATAR_COLORS), account["id"]),
                 )
             cursor.execute(
                 """CREATE TABLE IF NOT EXISTS conversion_history (
@@ -114,7 +139,8 @@ class AccountRepository:
         connection = self.database.ensure_schema()
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, username, password_hash, theme FROM app_users WHERE username = %s",
+                "SELECT id, username, password_hash, theme, avatar_color, avatar_data IS NOT NULL AS has_avatar "
+                "FROM app_users WHERE username = %s",
                 (username,),
             )
             return cursor.fetchone()
@@ -128,16 +154,18 @@ class AccountRepository:
             )
             return cursor.fetchone()
 
-    def create(self, username, password):
+    def create(self, username, password, avatar_data=None, avatar_mime=None):
         connection = self.database.ensure_schema()
+        avatar_color = secrets.choice(AVATAR_COLORS)
         with connection.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO app_users (username, password_hash) VALUES (%s, %s)",
-                (username, generate_password_hash(password)),
+                "INSERT INTO app_users (username, password_hash, avatar_color, avatar_data, avatar_mime) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (username, generate_password_hash(password), avatar_color, avatar_data, avatar_mime),
             )
             user_id = cursor.lastrowid
         connection.commit()
-        return user_id
+        return user_id, avatar_color
 
     def update_username(self, user_id, username):
         connection = self.database.ensure_schema()
@@ -157,7 +185,7 @@ class AccountRepository:
             )
         connection.commit()
 
-    def update_account(self, user_id, username, password=None, theme=None):
+    def update_account(self, user_id, username, password=None, theme=None, avatar_data=None, avatar_mime=None):
         connection = self.database.ensure_schema()
         assignments = ["username = %s"]
         values = [username]
@@ -167,6 +195,9 @@ class AccountRepository:
         if theme is not None:
             assignments.append("theme = %s")
             values.append(theme)
+        if avatar_data is not None and avatar_mime is not None:
+            assignments.extend(["avatar_data = %s", "avatar_mime = %s"])
+            values.extend([avatar_data, avatar_mime])
         values.append(user_id)
         with connection.cursor() as cursor:
             cursor.execute(
@@ -174,6 +205,15 @@ class AccountRepository:
                 values,
             )
         connection.commit()
+
+    def get_avatar(self, user_id):
+        connection = self.database.ensure_schema()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT avatar_data, avatar_mime FROM app_users WHERE id = %s",
+                (user_id,),
+            )
+            return cursor.fetchone()
 
 
 class HistoryRepository:

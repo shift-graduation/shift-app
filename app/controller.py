@@ -1,9 +1,10 @@
 """Flask request handlers collected into one application controller."""
 
+import io
 import re
 
 import pymysql
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash
 
 if __package__:
@@ -45,8 +46,10 @@ class ShiftController:
         self.app.teardown_appcontext(self.database.close_request_connection)
         self.app.errorhandler(413)(self.upload_too_large)
         self.app.add_url_rule("/login", "login", self.login, methods=["GET", "POST"])
+        self.app.add_url_rule("/guest", "guest_login", self.guest_login, methods=["POST"])
         self.app.add_url_rule("/register", "register", self.register, methods=["GET", "POST"])
         self.app.add_url_rule("/account", "account_settings", self.account_settings, methods=["GET", "POST"])
+        self.app.add_url_rule("/account/avatar", "account_avatar", self.account_avatar, methods=["GET"])
         self.app.add_url_rule("/logout", "logout", self.logout, methods=["POST"])
         self.app.add_url_rule("/", "index", self.index, methods=["GET"])
         self.app.add_url_rule("/history", "history_page", self.history_page, methods=["GET"])
@@ -69,14 +72,17 @@ class ShiftController:
 
     @staticmethod
     def require_login():
-        if request.endpoint in {"login", "register", "static"}:
+        if request.endpoint in {"login", "register", "guest_login", "static"}:
             return None
-        if session.get("user_id") is None:
+        if session.get("user_id") is None and not session.get("guest"):
             return redirect(url_for("login"))
         return None
 
     @staticmethod
     def upload_too_large(_error):
+        if request.endpoint == "register":
+            flash("プロフィール画像は4MB以内にしてください。", "error")
+            return redirect(url_for("register"))
         flash("アップロードできるファイルは10MBまでです。", "error")
         return redirect(url_for("index"))
 
@@ -98,6 +104,8 @@ class ShiftController:
                 session["user_id"] = account["id"]
                 session["username"] = account["username"]
                 session["theme"] = account.get("theme") if account.get("theme") in {"light", "dark"} else "light"
+                session["has_avatar"] = bool(account.get("has_avatar"))
+                session["avatar_color"] = account.get("avatar_color", "#3478c7")
                 return redirect(url_for("index"))
             flash("ユーザー名またはパスワードが違います。", "error")
         return render_template(
@@ -106,23 +114,56 @@ class ShiftController:
             clear_login_fields=request.args.get("clear") == "1",
         )
 
+    def guest_login(self):
+        session.clear()
+        session["guest"] = True
+        session["username"] = "ゲスト"
+        session["theme"] = request.cookies.get("shift_theme", "light")
+        if session["theme"] not in {"light", "dark"}:
+            session["theme"] = "light"
+        session["has_avatar"] = False
+        session["avatar_color"] = "#0e7490"
+        return redirect(url_for("index"))
+
     def register(self):
         if session.get("user_id") is not None:
             return redirect(url_for("index"))
         if request.method == "POST":
             username = request.form.get("username", "").strip()
             password = request.form.get("password", "")
-            if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            avatar_file = request.files.get("avatar")
+            avatar_data = None
+            avatar_mime = None
+            avatar_error = None
+            if avatar_file and avatar_file.filename:
+                avatar_data = avatar_file.stream.read(4 * 1024 * 1024 + 1)
+                if len(avatar_data) > 4 * 1024 * 1024:
+                    avatar_error = "プロフィール画像は4MB以内にしてください。"
+                else:
+                    avatar_mime = self.detect_avatar_mime(avatar_data)
+                    if avatar_mime is None:
+                        avatar_error = "PNG、JPEG、WebP形式の画像を選択してください。"
+
+            if avatar_error:
+                flash(avatar_error, "error")
+            elif not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
                 flash("ユーザー名は半角英数字と . _ - を使い、3～32文字で入力してください。", "error")
             elif len(password) < 8:
                 flash("パスワードは8文字以上にしてください。", "error")
             else:
                 try:
-                    user_id = self.accounts.create(username, password)
+                    user_id, avatar_color = self.accounts.create(
+                        username,
+                        password,
+                        avatar_data=avatar_data,
+                        avatar_mime=avatar_mime,
+                    )
                     session.clear()
                     session["user_id"] = user_id
                     session["username"] = username
                     session["theme"] = "light"
+                    session["has_avatar"] = avatar_data is not None
+                    session["avatar_color"] = avatar_color
                     return redirect(url_for("index"))
                 except pymysql.IntegrityError:
                     self.database.rollback_request_connection()
@@ -134,6 +175,13 @@ class ShiftController:
         return render_template("auth.html", page="register")
 
     def account_settings(self):
+        if session.get("guest"):
+            if request.method == "POST":
+                theme = request.form.get("theme", "light")
+                if theme in {"light", "dark"}:
+                    session["theme"] = theme
+                return redirect(url_for("index"))
+            return render_template("guest_account.html")
         if request.method == "POST":
             user_id = session["user_id"]
             username = request.form.get("username", "").strip()
@@ -142,8 +190,22 @@ class ShiftController:
             new_password = request.form.get("new_password", "")
             confirm_password = request.form.get("confirm_password", "")
             password_requested = any((current_password, new_password, confirm_password))
+            avatar_file = request.files.get("avatar")
+            avatar_data = None
+            avatar_mime = None
+            avatar_error = None
+            if avatar_file and avatar_file.filename:
+                avatar_data = avatar_file.stream.read(4 * 1024 * 1024 + 1)
+                if len(avatar_data) > 4 * 1024 * 1024:
+                    avatar_error = "プロフィール画像は4MB以内にしてください。"
+                else:
+                    avatar_mime = self.detect_avatar_mime(avatar_data)
+                    if avatar_mime is None:
+                        avatar_error = "PNG、JPEG、WebP形式の画像を選択してください。"
 
-            if theme not in {"light", "dark"}:
+            if avatar_error:
+                flash(avatar_error, "error")
+            elif theme not in {"light", "dark"}:
                 flash("テーマを選択してください。", "error")
             elif not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
                 flash("ユーザー名は半角英数字と . _ - を使い、3～32文字で入力してください。", "error")
@@ -153,7 +215,7 @@ class ShiftController:
                 flash("新しいパスワードは8文字以上にしてください。", "error")
             elif password_requested and new_password != confirm_password:
                 flash("新しいパスワードと確認用パスワードが一致しません。", "error")
-            elif not password_requested and username == session.get("username") and theme == session.get("theme", "light"):
+            elif not password_requested and avatar_data is None and username == session.get("username") and theme == session.get("theme", "light"):
                 return redirect(url_for("index"))
             else:
                 try:
@@ -168,9 +230,13 @@ class ShiftController:
                         username,
                         password=new_password if password_requested else None,
                         theme=theme,
+                        avatar_data=avatar_data,
+                        avatar_mime=avatar_mime,
                     )
                     session["username"] = username
                     session["theme"] = theme
+                    if avatar_data is not None:
+                        session["has_avatar"] = True
                     return redirect(url_for("index"))
                 except pymysql.IntegrityError:
                     self.database.rollback_request_connection()
@@ -182,17 +248,43 @@ class ShiftController:
 
         return render_template("account.html")
 
+    @staticmethod
+    def detect_avatar_mime(data):
+        if data.startswith(b"\x89PNG\r\n\x1a\n"):
+            return "image/png"
+        if data.startswith(b"\xff\xd8\xff"):
+            return "image/jpeg"
+        if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return "image/webp"
+        return None
+
+    def account_avatar(self):
+        if session.get("user_id") is None:
+            return "", 404
+        avatar = self.accounts.get_avatar(session["user_id"])
+        if not avatar or not avatar.get("avatar_data"):
+            return "", 404
+        response = send_file(
+            io.BytesIO(avatar["avatar_data"]),
+            mimetype=avatar["avatar_mime"] or "application/octet-stream",
+            max_age=0,
+        )
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     def logout(self):
         session.clear()
         return redirect(url_for("login", clear="1"))
 
     def index(self):
         history = []
-        try:
-            history = self.history.list_for_user(session["user_id"], limit=HISTORY_PAGE_SIZE)
-        except pymysql.MySQLError:
-            self.app.logger.exception("Could not load conversion history")
-            flash("履歴データベースに接続できません。.env と Docker の起動状態を確認してください。", "error")
+        if not session.get("guest"):
+            try:
+                history = self.history.list_for_user(session["user_id"], limit=HISTORY_PAGE_SIZE)
+            except pymysql.MySQLError:
+                self.app.logger.exception("Could not load conversion history")
+                flash("履歴データベースに接続できません。.env と Docker の起動状態を確認してください。", "error")
         return render_template(
             "index.html",
             tones=TONES,
@@ -206,6 +298,9 @@ class ShiftController:
         )
 
     def history_page(self):
+        if session.get("guest"):
+            flash("履歴を使うにはアカウント登録またはログインが必要です。", "error")
+            return redirect(url_for("index"))
         history = []
         try:
             history = self.history.list_for_user(session["user_id"], limit=HISTORY_SCREEN_SIZE)
@@ -215,6 +310,8 @@ class ShiftController:
         return render_template("history.html", tones=TONES, audiences=AUDIENCES, history=history)
 
     def delete_history(self):
+        if session.get("guest"):
+            return redirect(url_for("index"))
         raw_ids = request.form.getlist("history_ids")
         history_ids = sorted({int(value) for value in raw_ids if value.isdecimal()})
         if not history_ids:
@@ -271,15 +368,18 @@ class ShiftController:
             history_original = original_text
             if upload is not None:
                 history_original = f"{original_text}\n[添付ファイル: {upload.filename}]".strip()
-            self.history.save(
-                session["user_id"],
-                history_original,
-                selected_tone,
-                converted_text,
-                audience=selected_audience,
-                custom_instruction=custom_instruction,
-            )
-            history = self.history.list_for_user(session["user_id"], limit=HISTORY_PAGE_SIZE)
+            if session.get("guest"):
+                history = []
+            else:
+                self.history.save(
+                    session["user_id"],
+                    history_original,
+                    selected_tone,
+                    converted_text,
+                    audience=selected_audience,
+                    custom_instruction=custom_instruction,
+                )
+                history = self.history.list_for_user(session["user_id"], limit=HISTORY_PAGE_SIZE)
             return render_template(
                 "index.html",
                 tones=TONES,

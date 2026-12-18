@@ -678,8 +678,8 @@
 
     .history-page .tone-option:hover,
     .history-page .tone-option[aria-selected="true"] {
-      background: #202428;
-      color: #fff;
+      background: #f1f1ef;
+      color: #202428;
     }
 
     @media (max-width: 600px) {

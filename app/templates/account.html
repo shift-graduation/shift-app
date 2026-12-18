@@ -2,21 +2,16 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>アカウント設定 | SHIFT</title>
-  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261217-5') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261218-6') }}" defer></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v='theme-toggle-1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-4') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v='profile-5') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css', v='ux-7') }}">
 </head>
 <body data-theme="{{ session.get('theme', 'light') }}">
-  <div class="word-orbit" aria-hidden="true">
-    <div class="word-orbit__body">
-      <div class="word-orbit__ring" data-orbit-ring="outer"><div class="word-orbit__track"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="cross"><div class="word-orbit__track word-orbit__track--cross"></div></div>
-      <div class="word-orbit__ring" data-orbit-ring="inner"><div class="word-orbit__track word-orbit__track--inner"></div></div>
-    </div>
-  </div>
+  {% include '_orbit_background.html' %}
   <header class="site-header">
     <div class="container topbar">
       <a class="brand" href="{{ url_for('index') }}">SHIFT</a>
@@ -25,11 +20,11 @@
 
   <main class="account-main">
     <div class="account-heading-row">
-      <a class="back-button" href="{{ url_for('index') }}" aria-label="文章変換画面に戻る">
+      <a class="back-button account-back-button" href="{{ url_for('index') }}" aria-label="文章変換画面に戻る">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"></path></svg>
         <span>変換画面</span>
       </a>
-      <h1>アカウント設定</h1>
+      <h1>アカウント</h1>
     </div>
     <div class="container">
       <section class="auth-card">
@@ -39,8 +34,23 @@
           {% endfor %}
         {% endwith %}
 
-        <form action="{{ url_for('account_settings') }}" method="post" autocomplete="off">
+        <form action="{{ url_for('account_settings') }}" method="post" enctype="multipart/form-data" autocomplete="off">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <section class="account-section account-profile-section" aria-labelledby="avatar-heading">
+            <h2 id="avatar-heading" class="visually-hidden">プロフィール画像</h2>
+            <div class="profile-avatar-editor">
+              <div class="profile-avatar-preview" id="profile-avatar-preview" aria-hidden="true" style="--avatar-bg: {{ session.get('avatar_color', '#3478c7') }}">
+                {% if session.get('has_avatar') %}<img id="profile-avatar-image" src="{{ url_for('account_avatar') }}" alt="">
+                {% else %}<span id="profile-avatar-initial">{{ session.get('username', '?')[:1]|upper }}</span>{% endif %}
+              </div>
+              <div class="profile-avatar-actions">
+                <strong class="account-profile-name">{{ session.get('username', '') }}</strong>
+                <label class="avatar-upload-button" for="profile-avatar-file">プロフィール画像を変更</label>
+                <input class="avatar-file-input" id="profile-avatar-file" name="avatar" type="file" accept="image/png,image/jpeg,image/webp">
+                <p class="hint" id="profile-avatar-hint" aria-live="polite">PNG・JPEG・WebP（4MBまで）</p>
+              </div>
+            </div>
+          </section>
           <section class="account-section" aria-labelledby="username-heading">
             <h2 id="username-heading">ユーザー名</h2>
             <div class="field">
@@ -93,6 +103,40 @@
     </div>
   </main>
   <script>
+    const avatarInput = document.getElementById('profile-avatar-file');
+    const avatarPreview = document.getElementById('profile-avatar-preview');
+    const avatarHint = document.getElementById('profile-avatar-hint');
+    const originalAvatarPreview = avatarPreview.cloneNode(true);
+    let previewObjectUrl = null;
+    const resetAvatarPreview = () => {
+      avatarInput.value = '';
+      avatarPreview.replaceChildren(...Array.from(originalAvatarPreview.childNodes, (node) => node.cloneNode(true)));
+    };
+    avatarInput.addEventListener('change', () => {
+      const file = avatarInput.files?.[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) {
+        resetAvatarPreview();
+        avatarHint.textContent = '画像は4MB以内にしてください。';
+        avatarHint.setAttribute('role', 'alert');
+        return;
+      }
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+        resetAvatarPreview();
+        avatarHint.textContent = 'PNG、JPEG、WebP形式の画像を選択してください。';
+        avatarHint.setAttribute('role', 'alert');
+        return;
+      }
+      const image = document.createElement('img');
+      image.alt = '';
+      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = URL.createObjectURL(file);
+      image.src = previewObjectUrl;
+      avatarPreview.replaceChildren(image);
+      avatarHint.textContent = file.name;
+      avatarHint.removeAttribute('role');
+    });
+
     const themeSwitch = document.getElementById('theme-switch');
     const themeValue = document.getElementById('theme-value');
     themeSwitch.addEventListener('click', (event) => {

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ゲスト設定 | SHIFT</title>
+  <script src="{{ url_for('static', filename='js/orbit-motion.js', v='orbit-20261218-6') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account.css', v='profile-5') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='theme-12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ux.css', v='ux-7') }}">
+</head>
+<body data-theme="{{ session.get('theme', 'light') }}">
+  {% include '_orbit_background.html' %}
+  <header class="site-header">
+    <div class="container topbar"><a class="brand" href="{{ url_for('index') }}">SHIFT</a></div>
+  </header>
+  <main class="account-main">
+    <div class="account-heading-row">
+      <a class="back-button account-back-button" href="{{ url_for('index') }}" aria-label="文章変換画面に戻る">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"></path></svg>
+        <span>変換画面</span>
+      </a>
+      <h1>ゲスト設定</h1>
+    </div>
+    <div class="container">
+      <section class="auth-card guest-account-card">
+        <div class="guest-account-profile">
+          <div class="profile-avatar-preview" aria-hidden="true" style="--avatar-bg: {{ session.get('avatar_color', '#0e7490') }}">G</div>
+          <h2>ゲストとして利用中</h2>
+        </div>
+        <section class="account-section guest-account-benefits" aria-labelledby="guest-benefits-heading">
+          <h2 id="guest-benefits-heading">アカウントを作成すると</h2>
+          <ul>
+            <li>変換履歴を保存して、あとから確認できます</li>
+            <li>プロフィール画像を設定できます</li>
+            <li>次回から同じアカウントで利用できます</li>
+          </ul>
+          <a class="submit-btn guest-create-account" href="{{ url_for('register') }}">アカウントを作成</a>
+          <p class="switch-link switch-link--button"><a href="{{ url_for('login') }}">ログイン</a></p>
+        </section>
+        <form class="account-section guest-theme-settings" action="{{ url_for('account_settings') }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <h2>テーマ</h2>
+          <div class="field">
+            <input type="hidden" id="theme-value" name="theme" value="{{ session.get('theme', 'light') }}">
+            <button type="button" class="theme-switch" id="theme-switch" data-mode="{{ session.get('theme', 'light') }}" role="switch" aria-label="テーマ切替" aria-checked="{{ 'true' if session.get('theme', 'light') == 'dark' else 'false' }}">
+              <span class="theme-switch__thumb" aria-hidden="true"></span>
+              <span class="theme-switch__label theme-switch__label--light">ライト</span>
+              <span class="theme-switch__label theme-switch__label--dark">ダーク</span>
+            </button>
+          </div>
+          <button class="submit-btn guest-theme-save" type="submit">テーマを保存</button>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script>
+  const themeSwitch = document.getElementById('theme-switch');
+  const themeValue = document.getElementById('theme-value');
+  themeSwitch.addEventListener('click', (event) => {
+    const nextTheme = themeValue.value === 'dark' ? 'light' : 'dark';
+    themeValue.value = nextTheme;
+    themeSwitch.dataset.mode = nextTheme;
+    themeSwitch.setAttribute('aria-checked', String(nextTheme === 'dark'));
+    document.body.dataset.theme = nextTheme;
+    const bounds = themeSwitch.getBoundingClientRect();
+    themeSwitch.style.setProperty('--ripple-x', `${event.detail === 0 ? bounds.width / 2 : event.clientX - bounds.left}px`);
+    themeSwitch.style.setProperty('--ripple-y', `${event.detail === 0 ? bounds.height / 2 : event.clientY - bounds.top}px`);
+    themeSwitch.classList.remove('is-pressed');
+    void themeSwitch.offsetWidth;
+    themeSwitch.classList.add('is-pressed');
+    window.setTimeout(() => themeSwitch.classList.remove('is-pressed'), 560);
+  });
+  </script>
+</body>
+</html>
